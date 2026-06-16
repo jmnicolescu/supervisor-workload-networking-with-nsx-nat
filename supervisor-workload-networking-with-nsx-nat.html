@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="author" content="Julius M. Nicolescu" />
+  <meta name="keywords" content="Supervisor, NSX, NSX Classic
+Model, Workload Network, NAT, SNAT, Override
+network, namespace, Tier-0, Tier-1, Kubernetes, VKS, vmware" />
+  <meta name="description" content="Activating a vSphere Supervisor with the NSX Classic Model: how the Workload Network NAT mode (Enabled vs. Disabled) — set at Supervisor activation and per-namespace via Override network — changes traffic flow, the NAT table, and routing, validated in a lab." />
+  <title>Activating a Supervisor with the NSX Classic Model — Workload Network NAT Enabled vs. NAT Disabled</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <style type="text/css">
+
+:root {
+--h1: #2E4057;
+--h2: #3D5A80;
+--h3: #5A7FA6;
+--h4: #4A4A4A;
+--body: #1A1A1A;
+--link: #1F5C99;
+--link-visited: #164a80;
+--rule: #3D5A80;
+--code-bar: #B0C4DE;
+--code-bg: #F4F7FB;
+--code-top: #D8E4F0;
+--inline-code: #C0392B;
+--cap: #6D6D6D;
+--note: #7F6B00;
+--note-border: #F5A623;
+--toc-bg: #F0F4F9;
+--toc-border: #3D5A80;
+--table-head: #E8EEF5;
+--table-rule: #3D5A80;
+--title-rule: #2E4057;
+}
+
+html {
+background-color: #ffffff;
+}
+body {
+font-family: 'Liberation Sans', Arial, Helvetica, sans-serif;
+font-size: 11pt;
+line-height: 1.55;
+color: var(--body);
+background-color: #ffffff;
+max-width: 960px;
+margin: 0 auto;
+padding: 2cm 2.5cm;
+}
+
+header#title-block-header {
+margin-bottom: 2em;
+padding-bottom: 0.5em;
+}
+h1.title {
+font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+font-size: 2.2em;
+font-weight: 700;
+color: var(--h1);
+margin: 0 0 0.15em 0;
+line-height: 1.2;
+border-bottom: 2px solid var(--title-rule);
+padding-bottom: 0.3em;
+}
+p.subtitle {
+font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+font-size: 1.2em;
+color: var(--h2);
+margin: 0.2em 0 0.5em 0;
+font-style: italic;
+}
+p.author, p.date {
+display: none;
+}
+
+nav#TOC {
+background-color: var(--toc-bg);
+border-left: 4px solid var(--toc-border);
+border-radius: 0 4px 4px 0;
+padding: 1em 1.4em 1em 1.2em;
+margin: 1.8em 0 2.2em 0;
+font-size: 0.92em;
+}
+nav#TOC::before {
+content: "Table of Contents";
+display: block;
+font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+font-size: 1.05em;
+font-weight: 700;
+color: var(--h1);
+margin-bottom: 0.6em;
+padding-bottom: 0.4em;
+border-bottom: 1px solid var(--code-bar);
+}
+nav#TOC ul {
+margin: 0;
+padding: 0;
+list-style: none;
+}
+nav#TOC > ul > li { margin: 0.3em 0; }
+nav#TOC ul ul { padding-left: 1.2em; margin: 0.1em 0; }
+nav#TOC ul ul li { margin: 0.15em 0; }
+nav#TOC ul ul ul { padding-left: 1.0em; }
+nav#TOC a {
+color: var(--h2);
+text-decoration: none;
+font-family: 'Liberation Sans', Arial, sans-serif;
+}
+nav#TOC > ul > li > a {
+font-weight: 600;
+color: var(--h1);
+}
+nav#TOC a:hover {
+color: var(--link);
+text-decoration: underline;
+}
+
+h1, h2, h3, h4, h5, h6 {
+font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+font-weight: 700;
+line-height: 1.25;
+margin-top: 1.6em;
+margin-bottom: 0.4em;
+}
+h1 {
+font-size: 1.7em;
+color: var(--h1);
+border-bottom: 0.5px solid var(--rule);
+padding-bottom: 0.2em;
+margin-top: 1.8em;
+}
+h2 { font-size: 1.3em; color: var(--h2); margin-top: 1.5em; }
+h3 { font-size: 1.1em; color: var(--h3); }
+h4 { font-size: 1.0em; color: var(--h4); }
+h5, h6 {
+font-size: 0.95em;
+color: var(--h4);
+}
+.header-section-number {
+color: var(--h3);
+margin-right: 0.4em;
+}
+
+p { margin: 0 0 0.7em 0; }
+strong { color: var(--h1); }
+hr { border: none; border-top: 0.5px solid var(--rule); margin: 1.5em 0; }
+
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+a:visited { color: var(--link-visited); }
+
+pre {
+position: relative;
+font-family: 'Fira Code', Menlo, Monaco, 'Cascadia Code', Consolas, 'Courier New', monospace;
+font-size: 0.88em;
+line-height: 1.45;
+background-color: var(--code-bg);
+border: 0.5px solid var(--code-top);
+border-left: 3px solid var(--code-bar);
+padding: 0.7em 1em 0.7em 1.1em;
+margin: 0.8em 0;
+overflow-x: auto;
+white-space: pre;
+word-wrap: normal;
+border-radius: 0 3px 3px 0;
+letter-spacing: 0;
+word-spacing: 0;
+font-variant-ligatures: none;
+}
+
+.copy-btn {
+position: absolute;
+top: 0.4em;
+right: 0.5em;
+padding: 0.15em 0.55em;
+font-family: 'Liberation Sans', Arial, sans-serif;
+font-size: 0.76em;
+color: var(--h2);
+background: var(--code-top);
+border: 0.5px solid var(--code-bar);
+border-radius: 3px;
+cursor: pointer;
+opacity: 0;
+transition: opacity 0.15s;
+line-height: 1.5;
+user-select: none;
+z-index: 1;
+}
+pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { background: var(--code-bar); color: var(--h1); }
+pre code {
+font-family: inherit;
+font-size: inherit;
+color: var(--body);
+background: none;
+padding: 0;
+border: none;
+}
+div.sourceCode { margin: 0.8em 0; }
+div.sourceCode pre { margin: 0; }
+
+code {
+font-family: 'Fira Code', 'Cascadia Code', Consolas, 'Courier New', monospace;
+font-size: 0.88em;
+color: var(--inline-code);
+background-color: #fdf3f2;
+padding: 0.1em 0.3em;
+border-radius: 2px;
+}
+
+table {
+border-collapse: collapse;
+width: 100%;
+font-size: 0.93em;
+margin: 1em 0 1.5em 0;
+}
+thead { background-color: var(--table-head); }
+th {
+font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+font-weight: 600;
+color: var(--h2);
+text-align: left;
+padding: 0.5em 0.8em;
+border: 0.5px solid var(--table-rule);
+border-bottom: 1.5px solid var(--table-rule);
+}
+td {
+padding: 0.45em 0.8em;
+border: 0.5px solid #c5d3e2;
+vertical-align: top;
+}
+tbody tr:nth-child(even) { background-color: #f7f9fc; }
+
+img {
+max-width: 100%;
+height: auto;
+display: block;
+margin: 1em auto;
+cursor: zoom-in;
+transition: opacity 0.15s;
+}
+img:hover { opacity: 0.85; }
+figure { text-align: center; margin: 1.5em 0; }
+figcaption { font-size: 0.88em; color: var(--cap); font-style: italic; margin-top: 0.4em; text-align: center; }
+
+.lb-overlay {
+display: none;
+position: fixed;
+inset: 0;
+background: rgba(0, 0, 0, 0.90);
+z-index: 9000;
+align-items: center;
+justify-content: center;
+}
+.lb-overlay.lb-open { display: flex; }
+.lb-overlay img {
+max-width: 95vw;
+max-height: 95vh;
+width: auto;
+height: auto;
+margin: 0;
+cursor: default;
+opacity: 1;
+border-radius: 2px;
+box-shadow: 0 8px 40px rgba(0, 0, 0, 0.7);
+}
+.lb-overlay img:hover { opacity: 1; }
+.lb-close {
+position: absolute;
+top: 1rem;
+right: 1.2rem;
+width: 2.4rem;
+height: 2.4rem;
+background: rgba(255, 255, 255, 0.12);
+border: 1.5px solid rgba(255, 255, 255, 0.45);
+border-radius: 50%;
+color: #fff;
+font-size: 1.1rem;
+line-height: 1;
+cursor: pointer;
+display: flex;
+align-items: center;
+justify-content: center;
+transition: background 0.15s;
+z-index: 9001;
+font-family: Arial, sans-serif;
+}
+.lb-close:hover { background: rgba(255, 255, 255, 0.28); }
+
+blockquote {
+border-left: 3px solid var(--h3);
+margin: 1em 0;
+padding: 0.5em 0 0.5em 1.2em;
+color: var(--h4);
+font-style: italic;
+}
+
+ul, ol { padding-left: 1.8em; margin: 0.4em 0 0.8em 0; }
+li { margin: 0.25em 0; }
+
+dt {
+font-weight: 700;
+color: var(--note);
+margin-top: 0.8em;
+}
+dd {
+margin-left: 1.5em;
+border-left: 3px solid var(--note-border);
+padding-left: 0.8em;
+color: var(--body);
+}
+
+section#footnotes {
+border-top: 0.5px solid var(--code-bar);
+margin-top: 2em;
+padding-top: 0.8em;
+font-size: 0.88em;
+color: var(--h4);
+}
+
+.doc-footer {
+margin-top: 2.5em;
+padding-top: 0.6em;
+border-top: 0.5px solid var(--code-bar);
+font-size: 0.86em;
+color: var(--cap);
+text-align: center;
+}
+
+.pdf-download-bar {
+position: sticky;
+top: 0;
+z-index: 100;
+display: flex;
+justify-content: flex-end;
+align-items: center;
+padding: 0.45em 0;
+margin-bottom: 1.8em;
+background: rgba(255, 255, 255, 0.96);
+border-bottom: 1px solid var(--code-top);
+backdrop-filter: blur(6px);
+-webkit-backdrop-filter: blur(6px);
+}
+.pdf-download-btn {
+display: inline-flex;
+align-items: center;
+gap: 0.4em;
+padding: 0.32em 0.82em;
+background: transparent;
+color: var(--h2) !important;
+border: 1.5px solid var(--h2);
+border-radius: 4px;
+font-family: 'Liberation Sans', Arial, sans-serif;
+font-size: 0.77em;
+font-weight: 600;
+letter-spacing: 0.02em;
+text-decoration: none !important;
+line-height: 1.55;
+white-space: nowrap;
+transition: background 0.15s, color 0.15s;
+}
+.pdf-download-btn:hover {
+background: var(--h2);
+color: #fff !important;
+}
+.pdf-download-btn:visited { color: var(--h2) !important; }
+.pdf-download-btn svg { flex-shrink: 0; }
+
+@media (max-width: 720px) {
+body { padding: 1.2em; font-size: 10pt; }
+.pdf-download-bar { padding: 0.4em 0; }
+}
+
+@media print {
+html { background: white; }
+body { box-shadow: none; max-width: 100%; padding: 0; font-size: 10pt; }
+a { color: var(--body) !important; text-decoration: none; }
+nav#TOC { page-break-after: always; }
+h1, h2, h3, h4 { page-break-after: avoid; }
+pre, table { page-break-inside: avoid; }
+.doc-footer { display: none; }
+.copy-btn { display: none; }
+.lb-overlay { display: none !important; }
+.pdf-download-bar { display: none; }
+img { cursor: default; opacity: 1; }
+}
+</style>
+</head>
+<body>
+<div class="pdf-download-bar">
+  <a class="pdf-download-btn" id="pdf-dl-link" href="#" title="Download the PDF version of this document">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8"></polyline>
+      <line x1="9" y1="13" x2="15" y2="13"></line>
+      <line x1="9" y1="17" x2="12" y2="17"></line>
+    </svg>
+    Download PDF
+  </a>
+</div>
+<script>
+(function () {
+  var link = document.getElementById('pdf-dl-link');
+  if (!link) return;
+  var pdfUrl = window.location.href
+    .split('#')[0]
+    .split('?')[0]
+    .replace(/\.html$/, '.pdf');
+  link.href = pdfUrl;
+})();
+</script>
+<header id="title-block-header">
+<h1 class="title">Activating a Supervisor with the NSX Classic Model —
+Workload Network NAT Enabled vs. NAT Disabled</h1>
+<p class="author">Julius M. Nicolescu</p>
+<p class="date">June 2026</p>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#executive-summary" id="toc-executive-summary">1. Executive
+summary</a></li>
+<li><a href="#the-networks-involved" id="toc-the-networks-involved">2.
+The networks involved</a>
+<ul>
+<li><a href="#namespace-network-where-workloads-live" id="toc-namespace-network-where-workloads-live">2.1 Namespace Network —
+<em>where workloads live</em></a></li>
+<li><a href="#service-cidr-internal-kubernetes-virtual-ips" id="toc-service-cidr-internal-kubernetes-virtual-ips">2.2 Service CIDR —
+<em>internal Kubernetes virtual IPs</em></a></li>
+<li><a href="#ingress-cidr-external-front-doors" id="toc-ingress-cidr-external-front-doors">2.3 Ingress CIDR —
+<em>external front doors</em></a></li>
+<li><a href="#egress-cidr-only-exists-when-nat-is-on" id="toc-egress-cidr-only-exists-when-nat-is-on">2.4 Egress CIDR —
+<em>only exists when NAT is on</em></a></li>
+</ul></li>
+<li><a href="#the-test-environment" id="toc-the-test-environment">3. The
+test environment</a>
+<ul>
+<li><a href="#platform-and-edge" id="toc-platform-and-edge">3.1 Platform
+and edge</a></li>
+<li><a href="#tier-0-uplink-and-routing" id="toc-tier-0-uplink-and-routing">3.2 Tier-0 uplink and
+routing</a></li>
+<li><a href="#supervisor-namespace-segments-nsx-overlay" id="toc-supervisor-namespace-segments-nsx-overlay">3.3 Supervisor
+namespace segments (NSX overlay)</a></li>
+<li><a href="#the-workload-under-test-vks-guest-cluster-dev-cluster-01" id="toc-the-workload-under-test-vks-guest-cluster-dev-cluster-01">3.4
+The workload under test — VKS guest cluster
+<code>dev-cluster-01</code></a></li>
+</ul></li>
+<li><a href="#how-nat-mode-changes-traffic-flow" id="toc-how-nat-mode-changes-traffic-flow">4. How NAT mode changes
+traffic flow</a>
+<ul>
+<li><a href="#nat-enabled-source-ip-is-hidden" id="toc-nat-enabled-source-ip-is-hidden">4.1 NAT Enabled — source IP is
+hidden</a></li>
+<li><a href="#nat-disabled-source-ip-is-preserved" id="toc-nat-disabled-source-ip-is-preserved">4.2 NAT Disabled — source
+IP is preserved</a></li>
+</ul></li>
+<li><a href="#the-nat-table-before-and-after" id="toc-the-nat-table-before-and-after">5. The NAT table — before and
+after</a>
+<ul>
+<li><a href="#nat-enabled" id="toc-nat-enabled">5.1 NAT ENABLED</a></li>
+<li><a href="#nat-disabled" id="toc-nat-disabled">5.2 NAT
+DISABLED</a></li>
+<li><a href="#what-actually-changed-in-the-nat-table" id="toc-what-actually-changed-in-the-nat-table">5.3 What actually
+changed in the NAT table</a></li>
+</ul></li>
+<li><a href="#what-the-routing-table-shows" id="toc-what-the-routing-table-shows">6. What the routing table
+shows</a>
+<ul>
+<li><a href="#routes-present-in-both-modes" id="toc-routes-present-in-both-modes">6.1 Routes present in BOTH
+modes</a></li>
+<li><a href="#routes-present-only-when-nat-is-enabled" id="toc-routes-present-only-when-nat-is-enabled">6.2 Routes present ONLY
+when NAT is enabled</a></li>
+</ul></li>
+<li><a href="#vks-guest-clusters-an-important-nuance" id="toc-vks-guest-clusters-an-important-nuance">7. VKS guest clusters —
+an important nuance</a></li>
+<li><a href="#side-by-side-comparison" id="toc-side-by-side-comparison">8. Side-by-side comparison</a></li>
+<li><a href="#routing-requirements" id="toc-routing-requirements">9.
+Routing requirements</a>
+<ul>
+<li><a href="#nat-enabled-1" id="toc-nat-enabled-1">9.1 NAT
+Enabled</a></li>
+<li><a href="#nat-disabled-1" id="toc-nat-disabled-1">9.2 NAT
+Disabled</a></li>
+</ul></li>
+<li><a href="#troubleshooting-guide" id="toc-troubleshooting-guide">10.
+Troubleshooting guide</a>
+<ul>
+<li><a href="#nat-enabled-a-workload-cannot-reach-an-external-system" id="toc-nat-enabled-a-workload-cannot-reach-an-external-system">10.1 NAT
+Enabled — a workload cannot reach an external system</a></li>
+<li><a href="#nat-disabled-a-workload-cannot-reach-an-external-system" id="toc-nat-disabled-a-workload-cannot-reach-an-external-system">10.2
+NAT Disabled — a workload cannot reach an external system</a></li>
+<li><a href="#a-loadbalancer-ip-is-assigned-but-not-reachable-either-mode" id="toc-a-loadbalancer-ip-is-assigned-but-not-reachable-either-mode">10.3
+A LoadBalancer IP is assigned but not reachable (either mode)</a></li>
+</ul></li>
+<li><a href="#operational-guidance-which-mode-to-choose" id="toc-operational-guidance-which-mode-to-choose">11. Operational
+guidance — which mode to choose</a></li>
+<li><a href="#appendix-a-full-address-plan" id="toc-appendix-a-full-address-plan">Appendix A — Full address
+plan</a></li>
+<li><a href="#appendix-b-source-file-index" id="toc-appendix-b-source-file-index">Appendix B — Source file index</a>
+<ul>
+<li><a href="#nat-enabled-2" id="toc-nat-enabled-2">NAT Enabled</a></li>
+<li><a href="#nat-disabled-2" id="toc-nat-disabled-2">NAT
+Disabled</a></li>
+</ul></li>
+<li><a href="#appendix-c-kubernetes-ip-inventory-nat-enabled-annotated" id="toc-appendix-c-kubernetes-ip-inventory-nat-enabled-annotated">Appendix
+C — Kubernetes IP inventory (NAT enabled), annotated</a>
+<ul>
+<li><a href="#why-this-report-matters" id="toc-why-this-report-matters">Why this report matters</a></li>
+<li><a href="#what-is-important-to-note-from-the-output" id="toc-what-is-important-to-note-from-the-output">What is important to
+note from the output</a></li>
+<li><a href="#putting-it-together-tracing-one-packet" id="toc-putting-it-together-tracing-one-packet">Putting it together —
+tracing one packet</a></li>
+<li><a href="#full-report-k8s-ip-report-20260615-170232-nat.txt-nat-enabled" id="toc-full-report-k8s-ip-report-20260615-170232-nat.txt-nat-enabled">Full
+report — <code>k8s-ip-report-20260615-170232-nat.txt</code> (NAT
+enabled)</a></li>
+</ul></li>
+</ul>
+</nav>
+<p><strong>A Technical Reference and Lab Validation Report</strong></p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<tbody>
+<tr>
+<td><strong>Platform</strong></td>
+<td>VMware Cloud Foundation / vSphere Supervisor with NSX</td>
+</tr>
+<tr>
+<td><strong>Networking model</strong></td>
+<td>NSX <strong>Classic Model</strong> (Tier-0 / Tier-1 / segments —
+<em>not</em> the NSX VPC model)</td>
+</tr>
+<tr>
+<td><strong>Subject</strong></td>
+<td>The Workload Network <strong>NAT mode</strong> (Enabled
+vs. Disabled) chosen when activating the Supervisor, and per-namespace
+via <strong>Override network</strong></td>
+</tr>
+<tr>
+<td><strong>Lab</strong></td>
+<td>LAB-POC (NSX Manager <code>nsx01.vcf.nicolescu.org</code>)</td>
+</tr>
+<tr>
+<td><strong>Validated</strong></td>
+<td>15 June 2026</td>
+</tr>
+<tr>
+<td><strong>Audience</strong></td>
+<td>Network architects, platform engineers, and operations teams</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="executive-summary">1. Executive summary</h1>
+<p>This document covers <strong>activating a vSphere Supervisor using
+the NSX Classic Model</strong> and, specifically, the <strong>NAT
+mode</strong> decision made while configuring the Workload Network.</p>
+<p><strong>Where the NAT mode setting appears (two places):</strong></p>
+<ol type="1">
+<li><strong>At Supervisor activation</strong> — when you configure the
+<strong>Workload Network</strong>, NAT mode is a checkbox (Enabled by
+default). This sets the Supervisor-wide default for every
+namespace.</li>
+<li><strong>Per namespace</strong> — when you create a new Supervisor
+Namespace and check <strong>Override Supervisor network
+settings</strong> (the “Override network” option), you can choose a
+different NAT mode (and CIDRs) for just that namespace. Namespaces that
+do <strong>not</strong> override simply inherit the Supervisor-wide
+setting.</li>
+</ol>
+<blockquote>
+<p>The lab namespace used in this report is literally named
+<code>dev-no-override</code> — it does <em>not</em> override the
+Supervisor network settings, so it inherits the Supervisor’s NAT mode.
+See <a href="#the-test-environment">Section 3</a>.</p>
+</blockquote>
+<p>The two modes behave as follows:</p>
+<ul>
+<li><p><strong>NAT Enabled</strong> — NSX hides the workloads behind a
+shared <strong>egress (SNAT) IP address</strong>. The outside world sees
+that egress IP, <em>not</em> the real workload IP. This keeps upstream
+routing simple, at the cost of source-IP visibility.</p></li>
+<li><p><strong>NAT Disabled</strong> (“routed” or “no-NAT” mode) —
+workloads keep their <strong>real source IP</strong> all the way out.
+This gives full visibility and clean end-to-end routing, but the
+physical network <em>must</em> know how to route back to the Namespace
+Network.</p></li>
+</ul>
+<p><strong>The single concrete difference we measured</strong> between
+the two modes, on the same cluster, is the set of <strong>SNAT rules on
+each namespace’s Tier-1 gateway</strong> and the matching <strong>egress
+IP routes</strong> that those rules advertise upward:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th></th>
+<th>NAT Enabled</th>
+<th>NAT Disabled</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Per-namespace SNAT rule</td>
+<td><strong>Present</strong> (translates to an egress IP)</td>
+<td><strong>Absent</strong></td>
+</tr>
+<tr>
+<td>Egress CIDR required</td>
+<td><strong>Yes</strong> (<code>10.88.32.0/21</code>)</td>
+<td><strong>No</strong></td>
+</tr>
+<tr>
+<td>Egress IPs in NSX routing table</td>
+<td><strong>Yes</strong> (<code>10.88.32.1/32</code>,
+<code>10.88.32.2/32</code>)</td>
+<td><strong>No</strong></td>
+</tr>
+<tr>
+<td>Source IP seen externally</td>
+<td>The egress IP</td>
+<td>The Kubernetes Node IP</td>
+</tr>
+</tbody>
+</table>
+<p>Everything else — the namespace segments, the LoadBalancer VIPs, the
+Ingress CIDR — behaved identically in both captures. This is shown with
+evidence in <a href="#the-nat-table-before-and-after">Section 5</a> and
+<a href="#what-the-routing-table-shows">Section 6</a>.</p>
+<hr />
+<h1 id="the-networks-involved">2. The networks involved</h1>
+<p>Activating a Supervisor with the NSX Classic Model asks you to supply
+several distinct IP ranges on the <strong>Workload Network</strong>
+screen. They each have one job. Keeping them straight is the key to
+understanding NAT behaviour. The same fields reappear when you create a
+namespace with <strong>Override Supervisor network settings</strong>
+checked.</p>
+<p>Each subsection below pairs the <strong>official VMware field
+definition</strong> (shown as a quoted block) with a plain-English
+explanation and the values used in this lab.</p>
+<blockquote>
+<p><strong>NAT Mode</strong> — Unchecking NAT mode will result in an
+NSX-T topology for Namespaces in <strong>routed mode</strong>. This mode
+enables reachability to workload IP addresses <strong>directly from
+external networks</strong>.</p>
+</blockquote>
+<p>In other words, the NAT checkbox is the single switch that decides
+between <em>“hide workloads behind a translated egress IP”</em>
+(checked) and <em>“route the real workload IPs”</em> (unchecked). It is
+presented in two places — at Supervisor activation (the Supervisor-wide
+default) and per-namespace under <strong>Override network</strong> — but
+the underlying NSX behaviour it controls is identical in both. The rest
+of this section describes the address ranges that switch acts upon.</p>
+<h2 id="namespace-network-where-workloads-live">2.1 Namespace Network —
+<em>where workloads live</em></h2>
+<blockquote>
+<p><strong>Namespace Network</strong> — Internal CIDR blocks from which
+IPs for pods will be allocated. They cannot overlap with IPs of
+Supervisor Management components (vCenter, NSX, ESXi, Management DNS,
+NTP) and should not overlap with other datacenter IPs communicating with
+pods.</p>
+</blockquote>
+<pre><code>Namespace Network: 10.55.16.0/20
+Subnet Prefix:     /24</code></pre>
+<p>Think of the Namespace Network as a large pool of addresses that NSX
+carves up, one slice per Supervisor namespace. The <strong>Subnet
+Prefix</strong> decides how big each slice is.</p>
+<p>With a <code>/20</code> pool and a <code>/24</code> prefix, NSX can
+create 16 namespace segments:</p>
+<pre><code>10.55.16.0/24   10.55.20.0/24   10.55.24.0/24   10.55.28.0/24
+10.55.17.0/24   10.55.21.0/24   10.55.25.0/24   10.55.29.0/24
+10.55.18.0/24   10.55.22.0/24   10.55.26.0/24   10.55.30.0/24
+10.55.19.0/24   10.55.23.0/24   10.55.27.0/24   10.55.31.0/24</code></pre>
+<p>Each namespace gets one <code>/24</code> (~254 usable addresses).</p>
+<blockquote>
+<p><strong>Subnet Prefix</strong> — The Namespace subnet prefix defines
+the IP subnet created for each Supervisor Namespace segment. For
+example, defining a <code>/24</code> prefix would result in a Supervisor
+Namespace segment with an IP subnet of 254 IP addresses to allocate to
+workloads.</p>
+</blockquote>
+<p><strong>Subnet Prefix sizing — how many addresses per
+namespace?</strong></p>
+<table>
+<colgroup>
+<col style="width: 17%" />
+<col style="width: 30%" />
+<col style="width: 35%" />
+<col style="width: 15%" />
+</colgroup>
+<thead>
+<tr>
+<th>Subnet Prefix</th>
+<th>Usable IPs per namespace</th>
+<th>Namespaces from a <code>/20</code> pool</th>
+<th>When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/28</code> <em>(default)</em></td>
+<td>~14</td>
+<td>256</td>
+<td>Many small namespaces</td>
+</tr>
+<tr>
+<td><code>/26</code></td>
+<td>~62</td>
+<td>64</td>
+<td>Medium namespaces</td>
+</tr>
+<tr>
+<td><code>/24</code> <em>(this lab)</em></td>
+<td>~254</td>
+<td>16</td>
+<td>Fewer, larger namespaces</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>Smaller prefix number = bigger subnet = more IPs per namespace but
+fewer namespaces overall. The default of <code>/28</code> favours a
+large <em>number</em> of namespaces; this lab used <code>/24</code> for
+headroom per namespace.</p>
+</blockquote>
+<h2 id="service-cidr-internal-kubernetes-virtual-ips">2.2 Service CIDR —
+<em>internal Kubernetes virtual IPs</em></h2>
+<blockquote>
+<p><strong>Service CIDR</strong> — Internal CIDR block from which IPs
+for Kubernetes ClusterIP Services will be allocated. It cannot overlap
+with IPs of Supervisor Management components (vCenter, NSX, ESXi,
+Management DNS, NTP) and should not overlap with other datacenter IPs
+communicating with pods.</p>
+</blockquote>
+<pre><code>Service CIDR: 10.66.64.0/20</code></pre>
+<p>These are <strong>virtual IPs used only inside Kubernetes</strong> to
+front a group of pods (ClusterIP services). A service IP such as
+<code>10.66.64.10</code> is never a real pod — it is a stable front door
+that load-balances to the real pods behind it:</p>
+<pre><code>Service IP 10.66.64.10  -&gt;  pods 10.55.17.21, 10.55.17.22, 10.55.17.23</code></pre>
+<p>This range must <strong>not overlap</strong> with any management,
+DNS, NTP, ESXi, vCenter, NSX, or datacentre network.</p>
+<p><strong>Supervisor Control Plane size sets the <em>default</em>
+Service CIDR.</strong> When the Supervisor is deployed, the chosen
+control-plane size pre-populates a default Service CIDR (which you can
+override). Larger control planes default to a larger service range:</p>
+<table>
+<colgroup>
+<col style="width: 23%" />
+<col style="width: 6%" />
+<col style="width: 9%" />
+<col style="width: 10%" />
+<col style="width: 25%" />
+<col style="width: 24%" />
+</colgroup>
+<thead>
+<tr>
+<th>Control Plane Size</th>
+<th>CPUs</th>
+<th>Memory</th>
+<th>Storage</th>
+<th>Default Service CIDR</th>
+<th>Approx. service IPs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Small</strong></td>
+<td>4</td>
+<td>16 GB</td>
+<td>48 GB</td>
+<td><code>10.96.0.0/23</code></td>
+<td>~510</td>
+</tr>
+<tr>
+<td><strong>Medium</strong></td>
+<td>8</td>
+<td>24 GB</td>
+<td>48 GB</td>
+<td><code>10.96.0.0/22</code></td>
+<td>~1022</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>These defaults apply to the <strong>Supervisor</strong>. Note this is
+a <em>different</em> Service CIDR from the <strong>VKS guest
+cluster</strong> service CIDR (<code>10.96.0.0/12</code>) seen in the
+inventory reports — the guest cluster manages its own service range
+internally (see <a href="#vks-guest-clusters-an-important-nuance">Section 7</a>).</p>
+</blockquote>
+<h2 id="ingress-cidr-external-front-doors">2.3 Ingress CIDR —
+<em>external front doors</em></h2>
+<blockquote>
+<p><strong>Ingress CIDRs</strong> — External CIDR blocks from which IPs
+for Kubernetes Ingresses and LoadBalancer-type Services will be
+allocated. These CIDRs come from the external network’s IP space. The
+Supervisor control plane allocates <strong>1 common Kubernetes Ingress
+IP per namespace</strong> (all Ingresses in the same namespace share a
+common IP), and <strong>1 IP per LoadBalancer-type Service</strong>
+(each LoadBalancer Service is allocated a unique IP).</p>
+</blockquote>
+<pre><code>Ingress CIDR: 10.77.64.0/21</code></pre>
+<p>This range supplies the <strong>externally reachable IPs</strong> for
+Kubernetes <code>Ingress</code> objects and
+<code>Service type: LoadBalancer</code>. It is used in
+<strong>both</strong> NAT modes and must be routable from the outside.
+Examples observed in the lab:</p>
+<pre><code>Kubernetes API VIP:         10.77.64.2 / 10.77.68.1
+Application LoadBalancer:   10.77.64.3 (or 10.77.68.3)
+SSH-test LoadBalancer:      10.77.64.4</code></pre>
+<blockquote>
+<p><strong>Allocation rule of thumb:</strong> one shared Ingress IP per
+namespace, plus one dedicated IP per LoadBalancer Service. Size the
+Ingress CIDR for the <em>total</em> number of namespaces
+<strong>and</strong> LoadBalancer services you expect.</p>
+</blockquote>
+<h2 id="egress-cidr-only-exists-when-nat-is-on">2.4 Egress CIDR —
+<em>only exists when NAT is on</em></h2>
+<blockquote>
+<p><strong>Egress CIDRs</strong> — External CIDR blocks used for
+translating internal Pod IPs to an external IP via SNAT rules, allowing
+pods to reach the external network. These CIDRs come from the external
+network’s IP space. The Supervisor control plane allocates <strong>1
+egress IP to each namespace</strong>.</p>
+</blockquote>
+<pre><code>Egress CIDR: 10.88.32.0/21   (this lab)</code></pre>
+<p>When NAT is enabled, workload traffic leaving the cluster is
+<strong>translated to an IP from this range</strong>. The control plane
+assigns <strong>one egress IP per namespace</strong> — which is exactly
+what the lab shows: <code>10.88.32.1</code> for the system namespace and
+<code>10.88.32.2</code> for the <code>dev-no-override</code> namespace
+(see <a href="#nat-enabled">Section 5.1</a>). When NAT is disabled,
+<strong>no Egress CIDR is configured at all</strong>.</p>
+<hr />
+<h1 id="the-test-environment">3. The test environment</h1>
+<p>A Supervisor was activated with the <strong>NSX Classic
+Model</strong>. Both NAT modes were validated against the <strong>same
+physical lab</strong> by changing only the Workload Network <strong>NAT
+mode</strong> at the Supervisor level and re-activating; the test
+namespace <code>dev-no-override</code> inherited that Supervisor-wide
+setting (it does not use <strong>Override network</strong>). The facts
+below are taken directly from the NSX and Kubernetes captures.</p>
+<h2 id="platform-and-edge">3.1 Platform and edge</h2>
+<p><em>Source: <a href="./nsx-network-config-report-20260615-170453-nat.txt"><code>nsx-network-config-report-20260615-170453-nat.txt</code></a></em></p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NSX Manager</td>
+<td><code>https://nsx01.vcf.nicolescu.org</code></td>
+</tr>
+<tr>
+<td>vSphere Distributed Switch</td>
+<td><code>lab-cl01-vds01</code></td>
+</tr>
+<tr>
+<td>Edge Cluster</td>
+<td><code>LAB-POC-EDGE-CLUSTER-01</code> (2 edge VMs)</td>
+</tr>
+<tr>
+<td>Edge node <code>nsx01-eg01</code></td>
+<td><code>192.168.200.34</code></td>
+</tr>
+<tr>
+<td>Edge node <code>nsx01-eg02</code></td>
+<td><code>192.168.200.35</code></td>
+</tr>
+<tr>
+<td>Tier-0 Gateway</td>
+<td><code>LAB-POC-T0-GW-01</code></td>
+</tr>
+<tr>
+<td>Tier-1 Gateways</td>
+<td>2 (one per namespace shown)</td>
+</tr>
+<tr>
+<td>DNS Servers</td>
+<td><code>192.168.200.7</code>, <code>192.168.200.8</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="tier-0-uplink-and-routing">3.2 Tier-0 uplink and routing</h2>
+<table>
+<colgroup>
+<col style="width: 56%" />
+<col style="width: 43%" />
+</colgroup>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>External (uplink) interfaces</td>
+<td><code>192.168.204.11/24</code>, <code>192.168.204.12/24</code> (VLAN
+204)</td>
+</tr>
+<tr>
+<td>Default route</td>
+<td><code>0.0.0.0/0 → 192.168.204.1</code> (static, admin distance
+1)</td>
+</tr>
+<tr>
+<td>BGP</td>
+<td>Local AS <code>65000</code>, ECMP on — <strong>enabled but no
+neighbours configured in this lab</strong></td>
+</tr>
+<tr>
+<td>Route redistribution</td>
+<td>Enabled (T0/T1 connected, static, NAT, LB VIP/SNAT)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Lab note:</strong> northbound reachability in this
+environment is provided by the <strong>static default route</strong> to
+<code>192.168.204.1</code>. BGP is switched on with a local AS but has
+no peers, so route advertisement to a physical router was not exercised
+here. In production, the Namespace/Ingress/Egress ranges would typically
+be advertised via BGP from the Tier-0 (see <a href="#routing-requirements">Section 9</a>).</p>
+</blockquote>
+<h2 id="supervisor-namespace-segments-nsx-overlay">3.3 Supervisor
+namespace segments (NSX overlay)</h2>
+<p><em>Source: “Segments” table in the NSX reports.</em></p>
+<table>
+<colgroup>
+<col style="width: 28%" />
+<col style="width: 36%" />
+<col style="width: 34%" />
+</colgroup>
+<thead>
+<tr>
+<th>Segment role</th>
+<th>Gateway / Subnet</th>
+<th>Attached Tier-1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Supervisor system namespace</td>
+<td><code>10.55.16.1/24</code></td>
+<td><code>domain-c10:7e0820ed-…</code></td>
+</tr>
+<tr>
+<td>Namespace <code>dev-no-override</code></td>
+<td><code>10.55.17.1/24</code></td>
+<td><code>t1_…_dev-no-override_rtr</code></td>
+</tr>
+<tr>
+<td>VKS vnet segment (<code>dev-no-override</code>)</td>
+<td><code>10.55.18.1/24</code></td>
+<td><code>t1_…_dev-no-override_rtr</code></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>In the NSX Classic Model each Supervisor namespace gets its
+<strong>own dedicated Tier-1 gateway</strong> and overlay segment(s).
+The namespace <code>dev-no-override</code> was created
+<strong>without</strong> the <em>Override Supervisor network
+settings</em> option, so it draws its CIDRs and NAT mode from the
+Supervisor defaults. Had it been created <strong>with</strong> Override
+network, it would have its own NAT mode and CIDRs while keeping its own
+Tier-1.</p>
+</blockquote>
+<h2 id="the-workload-under-test-vks-guest-cluster-dev-cluster-01">3.4
+The workload under test — VKS guest cluster
+<code>dev-cluster-01</code></h2>
+<p><em>Source: <a href="./k8s-ip-report-20260615-170232-nat.txt"><code>k8s-ip-report-20260615-170232-nat.txt</code></a>
+and <a href="./k8s-ip-report-20260615-135323-no-nat.txt"><code>…-135323-no-nat.txt</code></a></em></p>
+<p>A six-node Tanzu/VKS guest Kubernetes cluster was deployed to
+generate real traffic:</p>
+<ul>
+<li><strong>VKS node IPs:</strong> <code>10.55.18.2</code> –
+<code>10.55.18.7</code> — these come from the <strong>Supervisor
+Namespace Network</strong> (segment <code>10.55.18.0/24</code>).</li>
+<li><strong>VKS pod CIDR:</strong> <code>192.168.156.0/20</code>
+(network base <code>192.168.144.0</code>), carved into per-node
+<code>/24</code>s such as <code>192.168.144.0/24</code> …
+<code>192.168.150.0/24</code> — these belong to the <strong>guest
+cluster</strong>, not to NSX.</li>
+<li><strong>VKS service CIDR:</strong> <code>10.96.0.0/12</code> —
+internal to the guest cluster.</li>
+</ul>
+<p>Two LoadBalancer services were running to test ingress in both
+modes:</p>
+<table>
+<colgroup>
+<col style="width: 13%" />
+<col style="width: 17%" />
+<col style="width: 27%" />
+<col style="width: 32%" />
+<col style="width: 8%" />
+</colgroup>
+<thead>
+<tr>
+<th>Service</th>
+<th>Cluster IP</th>
+<th>External IP (NAT)</th>
+<th>External IP (no-NAT)</th>
+<th>Port</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>assembly-lb / assembly-service</code></td>
+<td>(internal)</td>
+<td><code>10.77.64.3</code></td>
+<td><code>10.77.68.3</code></td>
+<td>8080/TCP</td>
+</tr>
+<tr>
+<td><code>network-test / ol9-network-test-lb</code></td>
+<td>(internal)</td>
+<td><code>10.77.64.4</code></td>
+<td><code>10.77.64.4</code></td>
+<td>22/TCP</td>
+</tr>
+</tbody>
+</table>
+<p>This gives us two clean layers to reason about — the NSX namespace
+layer (<code>10.55.x</code>) and the guest pod layer
+(<code>192.168.x</code>) — which matters greatly for NAT, as explained
+in <a href="#vks-guest-clusters-an-important-nuance">Section 7</a>.</p>
+<hr />
+<h1 id="how-nat-mode-changes-traffic-flow">4. How NAT mode changes
+traffic flow</h1>
+<p>The clearest way to see the difference is to follow one packet from a
+workload to an external DNS server (<code>192.168.200.7</code>).</p>
+<h2 id="nat-enabled-source-ip-is-hidden">4.1 NAT Enabled — source IP is
+hidden</h2>
+<pre><code>Pod / namespace workload                     External DNS
+     10.55.17.25                              192.168.200.7
+         |                                          ^
+         |  src=10.55.17.25  dst=192.168.200.7      |
+         v                                          |
+   NSX Tier-1  --- SNAT ---&gt;  src rewritten to  10.88.32.x
+         |                                          |
+         +------------------------------------------+
+   The DNS server sees the request coming FROM 10.88.32.x
+   It never sees 10.55.17.25.</code></pre>
+<p>Return traffic comes back to the egress IP and NSX translates it back
+to the original workload — the workload is unaware any translation
+happened.</p>
+<h2 id="nat-disabled-source-ip-is-preserved">4.2 NAT Disabled — source
+IP is preserved</h2>
+<pre><code>Pod / namespace workload                     External DNS
+     10.55.17.25                              192.168.200.7
+         |                                          ^
+         |  src=10.55.17.25  dst=192.168.200.7      |
+         v                                          |
+   NSX Tier-1  (NO translation)  ---&gt;  Tier-0  ---&gt; |
+         |                                          |
+         +------------------------------------------+
+   The DNS server sees the request coming FROM 10.55.17.25 (the real IP).
+   For the reply to return, the upstream network MUST route 10.55.16.0/20
+   back toward the NSX Tier-0.</code></pre>
+<p><strong>In one sentence:</strong> <em>NAT enabled hides workloads
+behind SNAT addresses; NAT disabled routes the real workload networks
+through NSX Tier-0.</em></p>
+<hr />
+<h1 id="the-nat-table-before-and-after">5. The NAT table — before and
+after</h1>
+<p>This is the heart of the change. Below are the <strong>actual NAT
+rules</strong> programmed on the namespace Tier-1 gateways in each mode,
+copied verbatim from the captures.</p>
+<h2 id="nat-enabled">5.1 NAT ENABLED</h2>
+<p><em>Source: <a href="./nsx-network-config-report-20260615-170453-nat.txt"><code>nsx-network-config-report-20260615-170453-nat.txt</code></a></em></p>
+<p><strong>Tier-1 — Supervisor system namespace</strong>
+(<code>domain-c10:7e0820ed-c75d-45d6-973a-7d55fb2adfed</code>):</p>
+<table>
+<colgroup>
+<col style="width: 10%" />
+<col style="width: 13%" />
+<col style="width: 13%" />
+<col style="width: 22%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Action</th>
+<th>Source</th>
+<th>Destination</th>
+<th>Translated</th>
+<th>Pool Range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nat-domain-c10:7e0820ed-…</code></td>
+<td><strong>SNAT</strong></td>
+<td>any</td>
+<td>any</td>
+<td><strong><code>10.88.32.1</code></strong></td>
+<td><code>10.88.32.1 – 10.88.39.254</code></td>
+</tr>
+<tr>
+<td><code>no_nat-…-10-55-16-0-20-10-55-16-0-20</code></td>
+<td>NO_SNAT</td>
+<td><code>10.55.16.0/20</code></td>
+<td><code>10.55.16.0/20</code></td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>no_nat-…-10-55-16-0-20-10-77-64-0-21</code></td>
+<td>NO_SNAT</td>
+<td><code>10.55.16.0/20</code></td>
+<td><code>10.77.64.0/21</code></td>
+<td>–</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>NAT summary: SNAT=1, DNAT=0, Total=3</strong></p>
+</blockquote>
+<p><strong>Tier-1 — <code>dev-no-override</code> namespace:</strong></p>
+<table>
+<colgroup>
+<col style="width: 10%" />
+<col style="width: 13%" />
+<col style="width: 13%" />
+<col style="width: 22%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Action</th>
+<th>Source</th>
+<th>Destination</th>
+<th>Translated</th>
+<th>Pool Range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nat-dev-no-override</code></td>
+<td><strong>SNAT</strong></td>
+<td>any</td>
+<td>any</td>
+<td><strong><code>10.88.32.2</code></strong></td>
+<td><code>10.88.32.1 – 10.88.39.254</code></td>
+</tr>
+<tr>
+<td><code>no_nat-dev-no-override-10-55-16-0-20-10-55-16-0-20</code></td>
+<td>NO_SNAT</td>
+<td><code>10.55.16.0/20</code></td>
+<td><code>10.55.16.0/20</code></td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>no_nat-dev-no-override-10-55-16-0-20-10-77-64-0-21</code></td>
+<td>NO_SNAT</td>
+<td><code>10.55.16.0/20</code></td>
+<td><code>10.77.64.0/21</code></td>
+<td>–</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>NAT summary: SNAT=1, DNAT=0, Total=3</strong></p>
+</blockquote>
+<h2 id="nat-disabled">5.2 NAT DISABLED</h2>
+<p><em>Source: <a href="./nsx-network-config-report-20260615-135313-no-nat.txt"><code>nsx-network-config-report-20260615-135313-no-nat.txt</code></a></em></p>
+<p><strong>Tier-1 — Supervisor system namespace:</strong></p>
+<table>
+<colgroup>
+<col style="width: 10%" />
+<col style="width: 13%" />
+<col style="width: 13%" />
+<col style="width: 22%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Action</th>
+<th>Source</th>
+<th>Destination</th>
+<th>Translated</th>
+<th>Pool Range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>no_nat-…-10-55-16-0-20-10-55-16-0-20</code></td>
+<td>NO_SNAT</td>
+<td><code>10.55.16.0/20</code></td>
+<td><code>10.55.16.0/20</code></td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>no_nat-…-10-55-16-0-20-10-77-64-0-21</code></td>
+<td>NO_SNAT</td>
+<td><code>10.55.16.0/20</code></td>
+<td><code>10.77.64.0/21</code></td>
+<td>–</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>NAT summary: SNAT=0, DNAT=0, Total=2</strong></p>
+</blockquote>
+<p><strong>Tier-1 — <code>dev-no-override</code> namespace:</strong></p>
+<table>
+<colgroup>
+<col style="width: 10%" />
+<col style="width: 13%" />
+<col style="width: 13%" />
+<col style="width: 22%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Action</th>
+<th>Source</th>
+<th>Destination</th>
+<th>Translated</th>
+<th>Pool Range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>no_nat-dev-no-override-10-55-16-0-20-10-55-16-0-20</code></td>
+<td>NO_SNAT</td>
+<td><code>10.55.16.0/20</code></td>
+<td><code>10.55.16.0/20</code></td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>no_nat-dev-no-override-10-55-16-0-20-10-77-64-0-21</code></td>
+<td>NO_SNAT</td>
+<td><code>10.55.16.0/20</code></td>
+<td><code>10.77.64.0/21</code></td>
+<td>–</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>NAT summary: SNAT=0, DNAT=0, Total=2</strong></p>
+</blockquote>
+<p>Note how, compared with <a href="#nat-enabled">Section 5.1</a>, the
+single <code>nat-…</code> <strong>SNAT</strong> rule (translating to an
+egress IP) has disappeared from <em>each</em> Tier-1; the two
+<code>NO_SNAT</code> exception rules remain unchanged.</p>
+<h2 id="what-actually-changed-in-the-nat-table">5.3 What actually
+changed in the NAT table</h2>
+<pre><code>                         NAT ENABLED                 NAT DISABLED
+                  ----------------------------  --------------------------
+  SNAT rule       1 per namespace Tier-1        NONE
+  Egress IP       10.88.32.1, 10.88.32.2 ...    not allocated
+  Egress pool     10.88.32.1 - 10.88.39.254     not configured
+  NO_SNAT rules   2 (unchanged)                 2 (unchanged)
+  Rules per T1    3                             2</code></pre>
+<p><strong>Two takeaways:</strong></p>
+<ol type="1">
+<li><p><strong>Enabling NAT adds exactly one SNAT rule per namespace
+Tier-1</strong>, each translating <em>all</em> egress
+(<code>any → any</code>) to one IP from the Egress CIDR. Each namespace
+gets its own egress identity (<code>10.88.32.1</code> for the system
+namespace, <code>10.88.32.2</code> for
+<code>dev-no-override</code>).</p></li>
+<li><p><strong>The <code>NO_SNAT</code> rules are present in
+<em>both</em> modes.</strong> They are <em>exception</em> rules that
+say: “traffic from the Namespace Network to the Namespace Network
+(<code>10.55.16.0/20 → 10.55.16.0/20</code>) and to the Ingress CIDR
+(<code>10.55.16.0/20 → 10.77.64.0/21</code>) must <strong>not</strong>
+be translated.” This keeps east-west and ingress-return traffic on its
+real IPs even when NAT is enabled. When NAT is disabled they remain, but
+with no SNAT rule above them they simply have nothing to
+override.</p></li>
+</ol>
+<hr />
+<h1 id="what-the-routing-table-shows">6. What the routing table
+shows</h1>
+<p>The NAT rules above leave a fingerprint in the NSX <strong>Tier-0
+forwarding/RIB table</strong>, because the egress IPs have to be
+advertised so return traffic can find them.</p>
+<p><em>Source: “Routing Table RIB” in each NSX report.</em></p>
+<h2 id="routes-present-in-both-modes">6.1 Routes present in BOTH
+modes</h2>
+<p>The namespace segments and LoadBalancer VIPs are advertised to the
+Tier-0 <strong>regardless of NAT setting</strong>:</p>
+<pre><code>T1-connected   10.55.16.0/24   -&gt; 100.64.0.1      (system namespace segment)
+T1-connected   10.55.17.0/24   -&gt; 100.64.0.3      (dev-no-override namespace)
+T1-connected   10.55.18.0/24   -&gt; 100.64.0.3      (VKS vnet segment)
+t1l            10.77.64.x/32                      (LoadBalancer / API VIPs)
+t1l            10.77.68.x/32                      (LoadBalancer / API VIPs)
+t0s            0.0.0.0/0       -&gt; 192.168.204.1   (default uplink)</code></pre>
+<h2 id="routes-present-only-when-nat-is-enabled">6.2 Routes present ONLY
+when NAT is enabled</h2>
+<pre><code>t1n            10.88.32.1/32   -&gt; 100.64.0.1      &lt;-- system namespace egress IP
+t1n            10.88.32.2/32   -&gt; 100.64.0.3      &lt;-- dev-no-override egress IP</code></pre>
+<p>These <code>t1n</code> (Tier-1 NAT) <code>/32</code> host routes for
+the egress IPs appear <strong>only</strong> in the NAT-enabled capture.
+In the NAT-disabled capture they are absent — there are no egress IPs to
+advertise.</p>
+<hr />
+<h1 id="vks-guest-clusters-an-important-nuance">7. VKS guest clusters —
+an important nuance</h1>
+<p>This is the most commonly misunderstood part, so it deserves its own
+section.</p>
+<p><strong>There are two separate IP layers:</strong></p>
+<pre><code>Supervisor Namespace Network : 10.55.16.0/20   (NSX-backed, what NAT mode acts on)
+VKS guest cluster Pod CIDR   : 192.168.156.0/20 (owned by the guest cluster CNI)</code></pre>
+<p><strong>The Supervisor Workload NAT setting acts on the Namespace
+Network — not on the guest Pod CIDR.</strong> NSX cannot and does not
+rewrite the guest cluster’s <code>192.168.x</code> pod addresses; those
+are managed inside the guest cluster by its CNI (Antrea in this
+lab).</p>
+<p>So how is VKS traffic affected at all? Because <strong>VKS nodes sit
+on the Namespace Network</strong> (<code>10.55.18.2–7</code>). What the
+outside world sees depends on the guest CNI’s masquerade behaviour:</p>
+<p><strong>Common case — guest CNI masquerades pod traffic to the node
+IP:</strong></p>
+<pre><code>NAT ENABLED:   192.168.156.25 (pod) -&gt; 10.55.18.3 (node) -&gt; SNAT -&gt; 10.88.32.x  (external sees egress IP)
+NAT DISABLED:  192.168.156.25 (pod) -&gt; 10.55.18.3 (node) ----------&gt; 10.55.18.3 (external sees node IP)</code></pre>
+<p>In this common case the external network <strong>never sees</strong>
+the <code>192.168.156.0/20</code> pod IP — only the node IP or the NSX
+egress IP.</p>
+<p><strong>If the guest CNI does <em>not</em> masquerade</strong>, pod
+traffic can leave with the real <code>192.168.156.x</code> source. The
+upstream network would then also need a route back to
+<code>192.168.156.0/20</code>. This is controlled by the <strong>guest
+cluster CNI</strong>, not by the Supervisor Workload NAT setting.</p>
+<blockquote>
+<p><strong>Bottom line:</strong> the Supervisor Workload NAT setting
+<em>directly</em> affects Namespace-Network traffic (including VKS node
+IPs). It affects VKS pod traffic only <em>indirectly</em>, and the exact
+behaviour is decided by the guest cluster’s CNI/masquerade
+configuration.</p>
+</blockquote>
+<hr />
+<h1 id="side-by-side-comparison">8. Side-by-side comparison</h1>
+<table>
+<colgroup>
+<col style="width: 18%" />
+<col style="width: 39%" />
+<col style="width: 42%" />
+</colgroup>
+<thead>
+<tr>
+<th>Item</th>
+<th>NAT Enabled</th>
+<th>NAT Disabled</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Namespace Network</td>
+<td>Required</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Subnet Prefix</td>
+<td>Required</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Service CIDR</td>
+<td>Required</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Ingress CIDR</td>
+<td>Required</td>
+<td>Required</td>
+</tr>
+<tr>
+<td><strong>Egress CIDR</strong></td>
+<td><strong>Required</strong> (<code>10.88.32.0/21</code>)</td>
+<td><strong>Not used</strong></td>
+</tr>
+<tr>
+<td><strong>Per-namespace SNAT rule</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>No</strong></td>
+</tr>
+<tr>
+<td>NAT rules per Tier-1 (observed)</td>
+<td><strong>3</strong> (1 SNAT + 2 NO_SNAT)</td>
+<td><strong>2</strong> (NO_SNAT only)</td>
+</tr>
+<tr>
+<td>Egress host routes in RIB</td>
+<td><code>10.88.32.1/32</code>, <code>10.88.32.2/32</code></td>
+<td>none</td>
+</tr>
+<tr>
+<td>Source IP seen externally</td>
+<td>Egress / SNAT IP</td>
+<td>Real workload / node IP</td>
+</tr>
+<tr>
+<td>Upstream route to Namespace Net</td>
+<td>Usually not required</td>
+<td><strong>Required</strong></td>
+</tr>
+<tr>
+<td>LoadBalancer / Ingress</td>
+<td>Works</td>
+<td>Works</td>
+</tr>
+<tr>
+<td>Troubleshooting visibility</td>
+<td>Lower</td>
+<td>Higher</td>
+</tr>
+<tr>
+<td>Firewall source attribution</td>
+<td>Egress IP</td>
+<td>Real workload IP</td>
+</tr>
+<tr>
+<td>Routing complexity</td>
+<td>Lower</td>
+<td>Higher</td>
+</tr>
+<tr>
+<td>Operational model</td>
+<td>Hide workloads behind SNAT</td>
+<td>Route workloads directly</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="routing-requirements">9. Routing requirements</h1>
+<h2 id="nat-enabled-1">9.1 NAT Enabled</h2>
+<p>The upstream/physical network must reach the external-facing ranges
+only:</p>
+<pre><code>10.77.64.0/21  (Ingress CIDR)  via NSX Tier-0
+10.88.32.0/21  (Egress  CIDR)  via NSX Tier-0</code></pre>
+<p>A direct upstream route to <code>10.55.16.0/20</code> is normally
+<strong>not</strong> required, because workload egress is translated to
+the Egress CIDR.</p>
+<h2 id="nat-disabled-1">9.2 NAT Disabled</h2>
+<p>The upstream/physical network must reach the Namespace Network
+<em>and</em> the Ingress CIDR:</p>
+<pre><code>10.55.16.0/20  (Namespace Network)  via NSX Tier-0
+10.77.64.0/21  (Ingress CIDR)       via NSX Tier-0</code></pre>
+<p>This is achieved by either:</p>
+<ul>
+<li><strong>BGP</strong> advertisement from the Tier-0 (preferred for
+production), or</li>
+<li><strong>Static routes</strong> on the upstream router pointing at
+the Tier-0 uplink (<code>192.168.204.11/.12</code>).</li>
+</ul>
+<blockquote>
+<p>In this lab the Tier-0 reaches the outside via a <strong>static
+default route</strong> to <code>192.168.204.1</code>; BGP is enabled (AS
+65000) but has no neighbours, so the namespace ranges were not
+advertised to a physical router during testing.</p>
+</blockquote>
+<hr />
+<h1 id="troubleshooting-guide">10. Troubleshooting guide</h1>
+<h2 id="nat-enabled-a-workload-cannot-reach-an-external-system">10.1 NAT
+Enabled — a workload cannot reach an external system</h2>
+<p>Check, in order:</p>
+<pre><code>[ ] Egress CIDR is configured on the Supervisor Workload Network
+[ ] A SNAT rule exists on the namespace Tier-1 (NAT summary SNAT=1)
+[ ] The namespace Tier-1 is connected to the Tier-0
+[ ] The Tier-0 has an upstream/default route
+[ ] The upstream firewall permits the Egress IP (10.88.32.x)
+[ ] A return path to the Egress CIDR exists</code></pre>
+<p>Expected external source IP: <strong>an egress IP from
+<code>10.88.32.0/21</code></strong>.</p>
+<h2 id="nat-disabled-a-workload-cannot-reach-an-external-system">10.2
+NAT Disabled — a workload cannot reach an external system</h2>
+<pre><code>[ ] The Namespace Network is routed upstream (BGP or static)
+[ ] The Tier-1 advertises its connected namespace routes
+[ ] The Tier-0 redistributes/advertises those routes (or static routes exist)
+[ ] The upstream firewall permits Namespace-Network source IPs (10.55.16.0/20)
+[ ] A return path to the Namespace Network exists</code></pre>
+<p>Expected external source IP: <strong>the real workload / node IP
+(<code>10.55.x.x</code>)</strong>.</p>
+<p>Classic symptoms of a missing return route in no-NAT mode:</p>
+<pre><code>- Pods can send traffic out, but replies never come back
+- A LoadBalancer IP is assigned but is unreachable
+- Asymmetric or intermittent connectivity</code></pre>
+<h2 id="a-loadbalancer-ip-is-assigned-but-not-reachable-either-mode">10.3 A
+LoadBalancer IP is assigned but not reachable (either mode)</h2>
+<pre><code>[ ] The Ingress CIDR (10.77.64.0/21) is routed upstream
+[ ] The Tier-0 has the LoadBalancer VIP route (t1l .../32)
+[ ] The NSX LB virtual server exists and the pool has healthy members
+[ ] The firewall permits the VIP and port (e.g. 10.77.64.4:22)
+[ ] A return path exists</code></pre>
+<hr />
+<h1 id="operational-guidance-which-mode-to-choose">11. Operational
+guidance — which mode to choose</h1>
+<p><strong>Choose NAT Enabled when:</strong></p>
+<pre><code>- The physical network cannot (or should not) route to the Namespace Network
+- You want the simplest possible upstream routing
+- You do not need external systems to see real pod/namespace IPs
+- You want workloads hidden behind a small set of egress IPs</code></pre>
+<p><strong>Choose NAT Disabled when:</strong></p>
+<pre><code>- The Namespace Network can be made fully routable upstream
+- You need real source-IP visibility (security, audit, firewall attribution)
+- You want clean end-to-end routing and troubleshooting
+- Your team is comfortable managing static routes or BGP on the upstream</code></pre>
+<p><strong>In one line:</strong> &gt; <em>NAT enabled hides workloads
+behind SNAT addresses and keeps upstream routing simple; NAT disabled
+preserves real workload IPs and requires the upstream network to route
+the Namespace Network.</em></p>
+<p><strong>Mixing both in one Supervisor.</strong> Because NAT mode can
+be set per-namespace via <strong>Override Supervisor network
+settings</strong>, you are not limited to a single choice. A common
+pattern is to activate the Supervisor with the safer default (NAT
+Enabled) and then create selected namespaces with <strong>Override
+network → NAT Disabled</strong> (plus their own routable CIDRs) where
+real source-IP visibility is required. Each overriding namespace still
+gets its own dedicated Tier-1 gateway, so its NAT behaviour is fully
+independent of the others.</p>
+<hr />
+<h1 id="appendix-a-full-address-plan">Appendix A — Full address
+plan</h1>
+<table style="width:100%;">
+<colgroup>
+<col style="width: 35%" />
+<col style="width: 30%" />
+<col style="width: 35%" />
+</colgroup>
+<thead>
+<tr>
+<th>Range</th>
+<th>CIDR</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Namespace Network</td>
+<td><code>10.55.16.0/20</code></td>
+<td>16 × <code>/24</code> namespace segments; used by Supervisor
+namespaces, VKS nodes</td>
+</tr>
+<tr>
+<td>Subnet Prefix</td>
+<td><code>/24</code></td>
+<td>~254 usable IPs per namespace segment</td>
+</tr>
+<tr>
+<td>Service CIDR (Supervisor)</td>
+<td><code>10.66.64.0/20</code></td>
+<td>Internal ClusterIP services</td>
+</tr>
+<tr>
+<td>Ingress CIDR</td>
+<td><code>10.77.64.0/21</code></td>
+<td>External LoadBalancer / Ingress / API VIPs — both modes</td>
+</tr>
+<tr>
+<td>Egress CIDR</td>
+<td><code>10.88.32.0/21</code></td>
+<td><strong>NAT-enabled only</strong>; SNAT pool
+<code>10.88.32.1–10.88.39.254</code></td>
+</tr>
+<tr>
+<td>Tier-0 uplink</td>
+<td><code>192.168.204.0/24</code></td>
+<td>VLAN 204; gateway <code>192.168.204.1</code></td>
+</tr>
+<tr>
+<td>Edge / mgmt</td>
+<td><code>192.168.200.0/24</code></td>
+<td>Edge nodes <code>.34/.35</code>; DNS <code>.7/.8</code></td>
+</tr>
+<tr>
+<td>VKS guest Pod CIDR</td>
+<td><code>192.168.156.0/20</code></td>
+<td>Guest cluster only (base <code>192.168.144.0</code>)</td>
+</tr>
+<tr>
+<td>VKS guest Service CIDR</td>
+<td><code>10.96.0.0/12</code></td>
+<td>Guest cluster only</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Observed namespace segments (both modes):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Segment</th>
+<th>Tier-1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>10.55.16.0/24</code> (system)</td>
+<td><code>domain-c10:7e0820ed-…</code></td>
+</tr>
+<tr>
+<td><code>10.55.17.0/24</code> (dev-no-override)</td>
+<td><code>t1_…_dev-no-override_rtr</code></td>
+</tr>
+<tr>
+<td><code>10.55.18.0/24</code> (VKS vnet)</td>
+<td><code>t1_…_dev-no-override_rtr</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="appendix-b-source-file-index">Appendix B — Source file
+index</h1>
+<p>All evidence in this document is reproducible from the following
+captures, taken on <strong>15 June 2026</strong> against NSX Manager
+<code>nsx01.vcf.nicolescu.org</code>.</p>
+<h2 id="nat-enabled-2">NAT Enabled</h2>
+<ul>
+<li><strong>Kubernetes IP inventory:</strong> <a href="./k8s-ip-report-20260615-170232-nat.txt"><code>k8s-ip-report-20260615-170232-nat.txt</code></a>
+<em>Generated 17:02:32 — VKS <code>dev-cluster-01</code>, nodes
+<code>10.55.18.2–7</code>, LB VIPs <code>10.77.64.3/.4</code>.</em></li>
+<li><strong>NSX network configuration:</strong> <a href="./nsx-network-config-report-20260615-170453-nat.txt"><code>nsx-network-config-report-20260615-170453-nat.txt</code></a>
+<em>Generated 17:04:53 — SNAT rules to <code>10.88.32.1/.2</code>;
+egress host routes in RIB.</em></li>
+</ul>
+<h2 id="nat-disabled-2">NAT Disabled</h2>
+<ul>
+<li><strong>Kubernetes IP inventory:</strong> <a href="./k8s-ip-report-20260615-135323-no-nat.txt"><code>k8s-ip-report-20260615-135323-no-nat.txt</code></a>
+<em>Generated 13:53:23 — same cluster, LB VIPs <code>10.77.68.3</code> /
+<code>10.77.64.4</code>.</em></li>
+<li><strong>NSX network configuration:</strong> <a href="./nsx-network-config-report-20260615-135313-no-nat.txt"><code>nsx-network-config-report-20260615-135313-no-nat.txt</code></a>
+<em>Generated 13:53:13 — NO_SNAT rules only (SNAT=0); no egress CIDR or
+egress routes.</em></li>
+</ul>
+<hr />
+<h1 id="appendix-c-kubernetes-ip-inventory-nat-enabled-annotated">Appendix C
+— Kubernetes IP inventory (NAT enabled), annotated</h1>
+<p>This is the <strong>inside-the-cluster</strong> view of the same lab,
+captured with NAT <strong>enabled</strong> from VKS guest cluster
+<code>dev-cluster-01</code>. The full output is reproduced at the end of
+this appendix; the source file is <a href="./k8s-ip-report-20260615-170232-nat.txt"><code>k8s-ip-report-20260615-170232-nat.txt</code></a>.</p>
+<h2 id="why-this-report-matters">Why this report matters</h2>
+<p>The NSX captures in <a href="#the-nat-table-before-and-after">Section
+5</a> and <a href="#what-the-routing-table-shows">Section 6</a> show the
+<strong>network’s</strong> view — the SNAT rules and routes. This
+Kubernetes report shows the <strong>workload’s</strong> view. Reading
+them together is what lets you trace a single packet end-to-end and
+troubleshoot with confidence. The two views are deliberately
+complementary.</p>
+<h2 id="what-is-important-to-note-from-the-output">What is important to
+note from the output</h2>
+<p><strong>1. The two IP layers are visible side by side — exactly as
+designed.</strong> - <strong>Node IPs</strong> are all in
+<code>10.55.18.x</code> → the <strong>Supervisor Namespace
+Network</strong> (NSX segment <code>10.55.18.0/24</code>, part of
+<code>10.55.16.0/20</code>). - <strong>Pod IPs</strong> are in
+<code>192.168.144.x</code> – <code>192.168.150.x</code> → the
+<strong>VKS guest Pod CIDR</strong> (<code>192.168.156.0/20</code>,
+network base <code>192.168.144.0</code>). - This is the <a href="#vks-guest-clusters-an-important-nuance">two-layer concept from
+Section 8</a> made concrete. NSX never sees the <code>192.168.x</code>
+pod IPs; it only ever acts on the <code>10.55.18.x</code> node IPs.</p>
+<p><strong>2. Each node owns a distinct <code>/24</code> slice of the
+pod CIDR.</strong> Standard Kubernetes node IPAM gives every node its
+own <code>/24</code> out of the cluster pod CIDR — six nodes, six slices
+(<code>192.168.144.0/24</code> … <code>192.168.150.0/24</code>). A pod’s
+IP therefore tells you which node it is on.</p>
+<p><strong>3. Some pods show a <code>10.55.18.x</code> IP, not a
+<code>192.168.x</code> IP — these are host-network pods.</strong>
+Components such as <code>antrea-agent</code>, <code>kube-proxy</code>,
+<code>etcd</code>, <code>kube-apiserver</code>,
+<code>kube-controller-manager</code>, <code>kube-scheduler</code>,
+<code>vsphere-csi-node</code>, and the auth/cloud-provider pods run with
+<code>hostNetwork: true</code> and therefore <strong>share the node’s
+namespace-network IP</strong>. This matters for NAT: their egress is
+translated <strong>exactly like node traffic</strong> (SNAT to an egress
+IP), because they already live on <code>10.55.18.0/24</code>.
+Application pods (<code>assembly-deployment</code>,
+<code>coredns</code>, <code>metrics-server</code>,
+<code>network-test</code>, CSI controller) use real
+<code>192.168.x</code> pod IPs and reach NSX only after the guest CNI
+masquerades them to the node IP.</p>
+<p><strong>4. Control-plane vs. worker split is readable from the
+data.</strong> The three <code>…dpwx4…</code> nodes
+(<code>10.55.18.2/.6/.7</code>) host <code>etcd</code>,
+<code>kube-apiserver</code>, <code>kube-scheduler</code>, and
+<code>kube-controller-manager</code> → <strong>control-plane</strong>
+nodes. The three <code>…np-01-cmrnj…</code> nodes
+(<code>10.55.18.3/.4/.5</code>) carry the application replicas →
+<strong>worker</strong> nodes. A balanced 3 + 3 cluster.</p>
+<p><strong>5. The Service CIDR here (<code>10.96.0.0/12</code>) is the
+<em>guest cluster’s</em>, not the Supervisor’s.</strong> ClusterIPs like
+<code>10.96.0.1</code> (<code>kubernetes</code>) and
+<code>10.96.0.10</code> (<code>kube-dns</code>) come from this guest
+range. It is independent of the Supervisor Service CIDR
+(<code>10.66.64.0/20</code>) and of the Supervisor control-plane default
+(<code>10.96.0.0/23</code> / <code>/22</code>) discussed in <a href="#service-cidr-internal-kubernetes-virtual-ips">Section 2.2</a>.
+These are separate cluster scopes that happen to share the conventional
+<code>10.96.0.0</code> base — do not confuse them.</p>
+<p><strong>6. LoadBalancer external IPs come from the Ingress CIDR — and
+ingress works under NAT.</strong> <code>assembly-service</code> received
+<code>10.77.64.3</code> and <code>ol9-network-test-lb</code> received
+<code>10.77.64.4</code>, both from the Ingress CIDR
+<code>10.77.64.0/21</code>. The services’ <em>ClusterIPs</em>
+(<code>10.105.77.235</code>, <code>10.104.102.169</code>) are internal
+only. This confirms that <strong>enabling NAT does not affect inbound
+LoadBalancer/Ingress</strong> (see <a href="#ingress-cidr-external-front-doors">Section 2.3</a>).</p>
+<p><strong>7. Endpoints resolve to real pod IPs, not the VIP.</strong>
+<code>assembly-service</code> endpoints are
+<code>192.168.145.2 / 192.168.147.2 / 192.168.148.2</code> — the three
+application replicas spread across the worker nodes. The
+<code>supervisor</code> service endpoint <code>10.77.68.1</code> is the
+Supervisor/API VIP from the Ingress range. This is how the NSX load
+balancer knows which backends to forward to.</p>
+<p><strong>8. The most important thing is what the report does
+<em>not</em> show: the egress IP.</strong> Nowhere in this Kubernetes
+output does <code>10.88.32.x</code> appear. <strong>SNAT is invisible
+from inside the cluster</strong> — the workload has no idea its source
+IP is being translated on the way out. That transparency is the entire
+point of NAT mode, and it is exactly why you must cross-reference the
+NSX NAT table (<a href="#nat-enabled">Section 5.1</a>) to see the egress
+identity. Node <code>EXTERNAL-IP</code> is also <code>-</code> for every
+node, confirming all north-south reachability depends on NSX
+routing/NAT, not on any externally assigned node address.</p>
+<h2 id="putting-it-together-tracing-one-packet">Putting it together —
+tracing one packet</h2>
+<p>Using the data, an application pod reaching the external DNS server
+translates as follows:</p>
+<pre><code>assembly pod 192.168.148.2    (on worker node …wqxpw)
+  -&gt; guest CNI masquerade -&gt;   node 10.55.18.4         (Supervisor Namespace Network)
+  -&gt; NSX Tier-1 SNAT ------&gt;   egress IP 10.88.32.x    (from NSX, NOT visible in k8s)
+  -&gt; NSX Tier-0 -----------&gt;  192.168.204.1 ------&gt;    external DNS 192.168.200.7
+External DNS sees:            10.88.32.x               (never 192.168.148.2, never 10.55.18.4)</code></pre>
+<p>This single trace ties together all four captures: the pod/node IPs
+come from this report, the SNAT egress IP from the <a href="#nat-enabled">NAT table</a>, and the upstream path from the <a href="#what-the-routing-table-shows">routing table</a>.</p>
+<h2 id="full-report-k8s-ip-report-20260615-170232-nat.txt-nat-enabled">Full
+report — <code>k8s-ip-report-20260615-170232-nat.txt</code> (NAT
+enabled)</h2>
+<pre class="text"><code>================================================================================
+1. NODE IPs
+================================================================================
+NODE                                                   INTERNAL-IP  EXTERNAL-IP  HOSTNAME
+dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-jxb7t  10.55.18.5   -            
+dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-wqxpw  10.55.18.4   -            
+dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-zqvrl  10.55.18.3   -            
+dev-cluster-01-dpwx4-4bmzq                             10.55.18.6   -            
+dev-cluster-01-dpwx4-x47ng                             10.55.18.7   -            
+dev-cluster-01-dpwx4-zmwvt                             10.55.18.2   -            
+
+================================================================================
+2. NODE POD CIDRs
+================================================================================
+NODE                                                   INTERNAL-IP  POD-CIDR          POD-CIDRS
+dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-jxb7t  10.55.18.5   192.168.145.0/24  192.168.145.0/24 
+dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-wqxpw  10.55.18.4   192.168.148.0/24  192.168.148.0/24 
+dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-zqvrl  10.55.18.3   192.168.147.0/24  192.168.147.0/24 
+dev-cluster-01-dpwx4-4bmzq                             10.55.18.6   192.168.149.0/24  192.168.149.0/24 
+dev-cluster-01-dpwx4-x47ng                             10.55.18.7   192.168.150.0/24  192.168.150.0/24 
+dev-cluster-01-dpwx4-zmwvt                             10.55.18.2   192.168.144.0/24  192.168.144.0/24 
+
+================================================================================
+3. CLUSTER SERVICE CIDR
+================================================================================
+SOURCE                  SERVICE-CIDR
+ServiceCIDR/kubernetes  10.96.0.0/12 
+
+================================================================================
+4. NODE POD CIDRs AND CLUSTER SERVICE CIDR
+================================================================================
+NODE                                                   INTERNAL-IP  NODE-POD-CIDR     CLUSTER-SERVICE-CIDR
+dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-jxb7t  10.55.18.5   192.168.145.0/24  10.96.0.0/12 
+dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-wqxpw  10.55.18.4   192.168.148.0/24  10.96.0.0/12 
+dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-zqvrl  10.55.18.3   192.168.147.0/24  10.96.0.0/12 
+dev-cluster-01-dpwx4-4bmzq                             10.55.18.6   192.168.149.0/24  10.96.0.0/12 
+dev-cluster-01-dpwx4-x47ng                             10.55.18.7   192.168.150.0/24  10.96.0.0/12 
+dev-cluster-01-dpwx4-zmwvt                             10.55.18.2   192.168.144.0/24  10.96.0.0/12 
+
+================================================================================
+5. POD IPs
+================================================================================
+NAMESPACE                     POD                                                 POD-IP         NODE
+assembly-lb                   assembly-deployment-7d6f774bd5-gj2dx                192.168.148.2  dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-wqxpw
+assembly-lb                   assembly-deployment-7d6f774bd5-rwpvs                192.168.145.2  dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-jxb7t
+assembly-lb                   assembly-deployment-7d6f774bd5-xt4ws                192.168.147.2  dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-zqvrl
+kube-system                   antrea-agent-dl2xn                                  10.55.18.3     dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-zqvrl
+kube-system                   antrea-agent-fm9f4                                  10.55.18.2     dev-cluster-01-dpwx4-zmwvt
+kube-system                   antrea-agent-l6vzz                                  10.55.18.6     dev-cluster-01-dpwx4-4bmzq
+kube-system                   antrea-agent-pz7lt                                  10.55.18.4     dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-wqxpw
+kube-system                   antrea-agent-rkfzb                                  10.55.18.7     dev-cluster-01-dpwx4-x47ng
+kube-system                   antrea-agent-xdgnj                                  10.55.18.5     dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-jxb7t
+kube-system                   antrea-controller-5cb948c4d9-b48r6                  10.55.18.2     dev-cluster-01-dpwx4-zmwvt
+kube-system                   coredns-59ccbb77cb-dmmn2                            192.168.144.7  dev-cluster-01-dpwx4-zmwvt
+kube-system                   coredns-59ccbb77cb-qmknx                            192.168.144.3  dev-cluster-01-dpwx4-zmwvt
+kube-system                   etcd-dev-cluster-01-dpwx4-4bmzq                     10.55.18.6     dev-cluster-01-dpwx4-4bmzq
+kube-system                   etcd-dev-cluster-01-dpwx4-x47ng                     10.55.18.7     dev-cluster-01-dpwx4-x47ng
+kube-system                   etcd-dev-cluster-01-dpwx4-zmwvt                     10.55.18.2     dev-cluster-01-dpwx4-zmwvt
+kube-system                   kube-apiserver-dev-cluster-01-dpwx4-4bmzq           10.55.18.6     dev-cluster-01-dpwx4-4bmzq
+kube-system                   kube-apiserver-dev-cluster-01-dpwx4-x47ng           10.55.18.7     dev-cluster-01-dpwx4-x47ng
+kube-system                   kube-apiserver-dev-cluster-01-dpwx4-zmwvt           10.55.18.2     dev-cluster-01-dpwx4-zmwvt
+kube-system                   kube-controller-manager-dev-cluster-01-dpwx4-4bmzq  10.55.18.6     dev-cluster-01-dpwx4-4bmzq
+kube-system                   kube-controller-manager-dev-cluster-01-dpwx4-x47ng  10.55.18.7     dev-cluster-01-dpwx4-x47ng
+kube-system                   kube-controller-manager-dev-cluster-01-dpwx4-zmwvt  10.55.18.2     dev-cluster-01-dpwx4-zmwvt
+kube-system                   kube-proxy-5rd6n                                    10.55.18.3     dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-zqvrl
+kube-system                   kube-proxy-6t696                                    10.55.18.2     dev-cluster-01-dpwx4-zmwvt
+kube-system                   kube-proxy-bxhlp                                    10.55.18.4     dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-wqxpw
+kube-system                   kube-proxy-gwqk2                                    10.55.18.6     dev-cluster-01-dpwx4-4bmzq
+kube-system                   kube-proxy-jbj5p                                    10.55.18.7     dev-cluster-01-dpwx4-x47ng
+kube-system                   kube-proxy-lzrvl                                    10.55.18.5     dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-jxb7t
+kube-system                   kube-scheduler-dev-cluster-01-dpwx4-4bmzq           10.55.18.6     dev-cluster-01-dpwx4-4bmzq
+kube-system                   kube-scheduler-dev-cluster-01-dpwx4-x47ng           10.55.18.7     dev-cluster-01-dpwx4-x47ng
+kube-system                   kube-scheduler-dev-cluster-01-dpwx4-zmwvt           10.55.18.2     dev-cluster-01-dpwx4-zmwvt
+kube-system                   metrics-server-58cf45ddb5-b4ltz                     192.168.144.5  dev-cluster-01-dpwx4-zmwvt
+kube-system                   snapshot-controller-7cdcbf58d7-8rrq7                192.168.144.6  dev-cluster-01-dpwx4-zmwvt
+network-test                  ol9-network-test-f556cf6b6-4vz2s                    192.168.147.3  dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-zqvrl
+secretgen-controller          secretgen-controller-6bcb99fd4b-fkklg               192.168.144.2  dev-cluster-01-dpwx4-zmwvt
+tkg-system                    kapp-controller-86cdc46947-6dtdn                    10.55.18.2     dev-cluster-01-dpwx4-zmwvt
+vmware-system-auth            guest-cluster-auth-svc-fcz5n                        10.55.18.2     dev-cluster-01-dpwx4-zmwvt
+vmware-system-auth            guest-cluster-auth-svc-g5xz4                        10.55.18.7     dev-cluster-01-dpwx4-x47ng
+vmware-system-auth            guest-cluster-auth-svc-xtbkt                        10.55.18.6     dev-cluster-01-dpwx4-4bmzq
+vmware-system-cloud-provider  guest-cluster-cloud-provider-69bcc5b6d4-hbpjv       10.55.18.2     dev-cluster-01-dpwx4-zmwvt
+vmware-system-csi             vsphere-csi-controller-9949895b8-q6z8l              192.168.144.4  dev-cluster-01-dpwx4-zmwvt
+vmware-system-csi             vsphere-csi-node-2hqtn                              10.55.18.6     dev-cluster-01-dpwx4-4bmzq
+vmware-system-csi             vsphere-csi-node-6g5p8                              10.55.18.2     dev-cluster-01-dpwx4-zmwvt
+vmware-system-csi             vsphere-csi-node-jndf7                              10.55.18.5     dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-jxb7t
+vmware-system-csi             vsphere-csi-node-lmmh9                              10.55.18.7     dev-cluster-01-dpwx4-x47ng
+vmware-system-csi             vsphere-csi-node-nc6rr                              10.55.18.3     dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-zqvrl
+vmware-system-csi             vsphere-csi-node-trwxt                              10.55.18.4     dev-cluster-01-dev-cluster-01-np-01-cmrnj-8bzc7-wqxpw
+
+================================================================================
+6. SERVICE CLUSTER IPs
+================================================================================
+NAMESPACE          SERVICE                 TYPE          CLUSTER-IP      PORTS
+assembly-lb        assembly-service        LoadBalancer  10.105.77.235   8080/TCP 
+default            kubernetes              ClusterIP     10.96.0.1       443/TCP 
+default            supervisor              ClusterIP     None            6443/TCP 
+kube-system        antrea                  ClusterIP     10.97.123.99    443/TCP 
+kube-system        kube-dns                ClusterIP     10.96.0.10      53/UDP 53/TCP 9153/TCP 
+kube-system        metrics-server          ClusterIP     10.98.253.184   443/TCP 
+network-test       ol9-network-test-lb     LoadBalancer  10.104.102.169  22/TCP 
+tkg-system         packaging-api           ClusterIP     10.102.6.58     443/TCP 8080/TCP 
+vmware-system-csi  vsphere-csi-controller  ClusterIP     10.110.237.62   2112/TCP 2113/TCP 
+
+================================================================================
+7. LOADBALANCER SERVICE EXTERNAL IPs / HOSTNAMES
+================================================================================
+NAMESPACE     SERVICE              TYPE          CLUSTER-IP      EXTERNAL-IP/HOSTNAME  PORTS
+assembly-lb   assembly-service     LoadBalancer  10.105.77.235   10.77.64.3            8080/TCP 
+network-test  ol9-network-test-lb  LoadBalancer  10.104.102.169  10.77.64.4            22/TCP 
+
+================================================================================
+8. SERVICE externalIPs FIELD
+================================================================================
+NAMESPACE  SERVICE  TYPE  EXTERNAL-IPS
+
+================================================================================
+9. ENDPOINT IPs
+================================================================================
+NAMESPACE          SERVICE                 ENDPOINT-IPS
+assembly-lb        assembly-service        192.168.145.2 192.168.147.2 192.168.148.2 
+default            kubernetes              10.55.18.2 10.55.18.6 10.55.18.7 
+default            supervisor              10.77.68.1 
+kube-system        antrea                  10.55.18.2 
+kube-system        kube-dns                192.168.144.3 192.168.144.7 
+kube-system        metrics-server          192.168.144.5 
+network-test       ol9-network-test-lb     192.168.147.3 
+tkg-system         packaging-api           10.55.18.2 
+vmware-system-csi  vsphere-csi-controller  192.168.144.4 </code></pre>
+<hr />
+<style>
+#txtov{position:fixed;inset:0;z-index:99999;display:none;background:rgba(0,0,0,.6)}
+#txtov.open{display:block}
+#txtov .txtbox{position:absolute;inset:2vh 2vw;display:flex;flex-direction:column;background:#fff;border-radius:6px;box-shadow:0 12px 48px rgba(0,0,0,.55);overflow:hidden}
+#txtov .txtbar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:#1f2933;color:#fff;font:600 14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+#txtov .txttitle{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#txtov .txtclose{flex:0 0 auto;cursor:pointer;border:0;background:transparent;color:#fff;font-size:24px;line-height:1;padding:0 4px}
+#txtov .txtclose:hover{color:#ff6b6b}
+#txtov iframe{flex:1 1 auto;width:100%;height:100%;border:0;background:#fff;overflow:auto}
+</style>
+<script>
+(function(){
+  function init(){
+    var ov=document.createElement('div');
+    ov.id='txtov';
+    ov.innerHTML='<div class="txtbox"><div class="txtbar"><span class="txttitle"></span>'+
+      '<button class="txtclose" type="button" title="Close" aria-label="Close">&times;</button></div>'+
+      '<iframe title="File preview"></iframe></div>';
+    document.body.appendChild(ov);
+    var frame=ov.querySelector('iframe'), title=ov.querySelector('.txttitle');
+    function open(href,name){title.textContent=name;frame.src=href;ov.classList.add('open');document.body.style.overflow='hidden';}
+    function close(){ov.classList.remove('open');frame.src='about:blank';document.body.style.overflow='';}
+    ov.querySelector('.txtclose').addEventListener('click',close);
+    ov.addEventListener('click',function(e){if(e.target===ov)close();});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ov.classList.contains('open'))close();});
+    var links=document.querySelectorAll('a[href$=".txt"]');
+    for(var i=0;i<links.length;i++){
+      (function(a){
+        a.addEventListener('click',function(e){
+          e.preventDefault();
+          var name=(a.textContent||'').trim()||a.getAttribute('href').split('/').pop();
+          open(a.getAttribute('href'),name);
+        });
+      })(links[i]);
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
+<script>
+  document.querySelectorAll('pre').forEach(function(pre) {
+    var code = pre.querySelector('code') || pre;
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    pre.appendChild(btn);
+    btn.addEventListener('click', function() {
+      var text = code.textContent.trimEnd();
+      navigator.clipboard.writeText(text).then(function() {
+        btn.textContent = 'Copied!';
+        setTimeout(function() { btn.textContent = 'Copy'; }, 1600);
+      }).catch(function() {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch(e) {}
+        document.body.removeChild(ta);
+        btn.textContent = 'Copied!';
+        setTimeout(function() { btn.textContent = 'Copy'; }, 1600);
+      });
+    });
+  });
+</script>
+
+<script>
+  (function () {
+    var overlay = document.createElement('div');
+    overlay.className = 'lb-overlay';
+
+    var closeBtn = document.createElement('button');
+    closeBtn.className = 'lb-close';
+    closeBtn.setAttribute('aria-label', 'Close image');
+    closeBtn.innerHTML = '&#x2715;';
+
+    var lbImg = document.createElement('img');
+    lbImg.alt = '';
+
+    overlay.appendChild(closeBtn);
+    overlay.appendChild(lbImg);
+    document.body.appendChild(overlay);
+
+    var savedScroll = 0;
+
+    function openLightbox(src, alt) {
+      savedScroll = window.scrollY;
+      lbImg.src = src;
+      lbImg.alt = alt || '';
+      overlay.classList.add('lb-open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeLightbox() {
+      overlay.classList.remove('lb-open');
+      document.body.style.overflow = '';
+      lbImg.src = '';
+      window.scrollTo(0, savedScroll);
+    }
+
+    closeBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      closeLightbox();
+    });
+
+    overlay.addEventListener('click', function (e) {
+      if (e.target !== lbImg) closeLightbox();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && overlay.classList.contains('lb-open')) closeLightbox();
+    });
+
+    document.querySelectorAll('img').forEach(function (el) {
+      el.addEventListener('click', function () { openLightbox(el.src, el.alt); });
+    });
+  })();
+</script>
+
+<footer class="doc-footer">
+  <span id="footer-author"></span> · <span id="footer-title"></span> · <span id="footer-date"></span>
+  <script>
+    function txt(sel) {
+      var el = document.querySelector(sel);
+      return el ? el.textContent.trim() : '';
+    }
+    // Pandoc standalone HTML: use pandoc elements (p.author, h1.title, p.date).
+    // WordPress post: pandoc header block is stripped on upload, so fall back
+    // to GeneratePress meta elements (a[rel=author], .entry-title, time.entry-date).
+    document.getElementById('footer-author').textContent =
+      txt('p.author') || txt('a[rel="author"]') || txt('.author.vcard');
+    document.getElementById('footer-title').textContent  =
+      txt('h1.title') || txt('header h1') || txt('.entry-title');
+    document.getElementById('footer-date').textContent   =
+      txt('p.date')   || txt('time.entry-date') || txt('.entry-date');
+  </script>
+</footer>
+</body>
+</html>

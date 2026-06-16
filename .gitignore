@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Word documents generated locally
+*.docx
+
+# Logs
+*.log
+
+# Claude Code
+CLAUDE.md
+.claude/

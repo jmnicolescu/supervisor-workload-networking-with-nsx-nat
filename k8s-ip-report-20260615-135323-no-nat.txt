@@ -1,0 +1,206 @@
+Kubernetes IP Inventory Report
+Generated: Mon Jun 15 01:53:23 PM EDT 2026
+Current context: dev-cluster-01:dev-cluster-01
+
+================================================================================
+Supervisor Configuration
+================================================================================
+# 10.77.64.0/21 -  8 /24 networks [ 10.77.64.0/24 to 10.77.71.0/24 ] - Ingress CIDR
+# 10.66.64.0/20 - 16 /24 networks [ 10.66.64.0/24 to 10.66.79.0/24 ] - Service CIDR
+# 10.55.16.0/20 - 16 /24 networks [ 10.55.16.0/24 to 10.55.31.0/24 ] - Namespace Network
+================================================================================
+Workload Network - NO NAT
+
+        vSphere Distributed Switch      lab-cl01-vds01
+        Edge Cluster                    LAB-POC-EDGE-CLUSTER-01
+        DNS Server(s)                   192.168.200.7, 192.168.200.8
+        Tier-0 Gateway                  LAB-POC-T0-GW-01
+        NAT Mode                        UNCHECKED
+        Subnet Prefix                   /24                 
+        Namespace Network               10.55.16.0/20 
+        Service CIDR                    10.66.64.0/20
+        Ingress CIDRs                   10.77.64.0/21
+================================================================================
+
+================================================================================
+VKS Configuration
+================================================================================
+kind: Cluster
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+        - 192.168.156.0/20
+    services:
+      cidrBlocks:
+        - 10.96.0.0/12
+================================================================================
+
+Notes:
+  Subnet Prefix /24 defines the size of each NSX namespace segment created from the larger Namespace Network.
+      Supervisor namespace / system segment: 10.55.16.1/24
+      Namespace segment:                     10.55.17.1/24
+      VKS namespace / vnet segment:          10.55.18.1/24
+      
+  Two Kubernetes contexts/layers:
+    The 10.55.16.0/20 range belongs to the Supervisor / NSX namespace networking layer.
+    The 192.168.156.0/20 range belongs to the VKS guest Kubernetes cluster pod network.
+
+  - Supervisor cluster / namespace layer
+    Uses 10.55.16.0/20
+    NSX / Supervisor namespace network.
+    Routable in your no-NAT NSX design.
+    Used by Supervisor namespaces and NSX-backed workload segments.
+    
+  - VKS guest workload cluster
+    Uses 192.168.156.0/20
+    VKS guest cluster internal Pod CIDR.
+    Used inside the workload Kubernetes cluster.
+    Usually handled by the guest cluster CNI.
+
+K8S IP REPORT
+
+================================================================================
+1. NODE IPs
+================================================================================
+NODE                                                   INTERNAL-IP  EXTERNAL-IP  HOSTNAME
+dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-699w8  10.55.18.4   -            
+dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-qwjkt  10.55.18.3   -            
+dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-w7fs4  10.55.18.5   -            
+dev-cluster-01-mwc7f-jsh86                             10.55.18.6   -            
+dev-cluster-01-mwc7f-mfc8c                             10.55.18.2   -            
+dev-cluster-01-mwc7f-qhp7m                             10.55.18.7   -            
+
+================================================================================
+2. NODE POD CIDRs
+================================================================================
+NODE                                                   INTERNAL-IP  POD-CIDR          POD-CIDRS
+dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-699w8  10.55.18.4   192.168.147.0/24  192.168.147.0/24 
+dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-qwjkt  10.55.18.3   192.168.149.0/24  192.168.149.0/24 
+dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-w7fs4  10.55.18.5   192.168.145.0/24  192.168.145.0/24 
+dev-cluster-01-mwc7f-jsh86                             10.55.18.6   192.168.148.0/24  192.168.148.0/24 
+dev-cluster-01-mwc7f-mfc8c                             10.55.18.2   192.168.144.0/24  192.168.144.0/24 
+dev-cluster-01-mwc7f-qhp7m                             10.55.18.7   192.168.150.0/24  192.168.150.0/24 
+
+================================================================================
+3. CLUSTER SERVICE CIDR
+================================================================================
+SOURCE                  SERVICE-CIDR
+ServiceCIDR/kubernetes  10.96.0.0/12 
+
+================================================================================
+4. NODE POD CIDRs AND CLUSTER SERVICE CIDR
+================================================================================
+NODE                                                   INTERNAL-IP  NODE-POD-CIDR     CLUSTER-SERVICE-CIDR
+dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-699w8  10.55.18.4   192.168.147.0/24  10.96.0.0/12 
+dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-qwjkt  10.55.18.3   192.168.149.0/24  10.96.0.0/12 
+dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-w7fs4  10.55.18.5   192.168.145.0/24  10.96.0.0/12 
+dev-cluster-01-mwc7f-jsh86                             10.55.18.6   192.168.148.0/24  10.96.0.0/12 
+dev-cluster-01-mwc7f-mfc8c                             10.55.18.2   192.168.144.0/24  10.96.0.0/12 
+dev-cluster-01-mwc7f-qhp7m                             10.55.18.7   192.168.150.0/24  10.96.0.0/12 
+
+================================================================================
+5. POD IPs
+================================================================================
+NAMESPACE                     POD                                                 POD-IP         NODE
+assembly-lb                   assembly-deployment-7d6f774bd5-6x928                192.168.149.2  dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-qwjkt
+assembly-lb                   assembly-deployment-7d6f774bd5-7gjtr                192.168.145.2  dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-w7fs4
+assembly-lb                   assembly-deployment-7d6f774bd5-8m9k4                192.168.147.2  dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-699w8
+kube-system                   antrea-agent-8n4kp                                  10.55.18.5     dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-w7fs4
+kube-system                   antrea-agent-js2dk                                  10.55.18.7     dev-cluster-01-mwc7f-qhp7m
+kube-system                   antrea-agent-n884q                                  10.55.18.3     dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-qwjkt
+kube-system                   antrea-agent-vs5w4                                  10.55.18.4     dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-699w8
+kube-system                   antrea-agent-x5h7d                                  10.55.18.6     dev-cluster-01-mwc7f-jsh86
+kube-system                   antrea-agent-zgpkm                                  10.55.18.2     dev-cluster-01-mwc7f-mfc8c
+kube-system                   antrea-controller-6df4b8c4f6-h78j8                  10.55.18.2     dev-cluster-01-mwc7f-mfc8c
+kube-system                   coredns-59ccbb77cb-2xxwz                            192.168.144.8  dev-cluster-01-mwc7f-mfc8c
+kube-system                   coredns-59ccbb77cb-vnlqc                            192.168.144.4  dev-cluster-01-mwc7f-mfc8c
+kube-system                   etcd-dev-cluster-01-mwc7f-jsh86                     10.55.18.6     dev-cluster-01-mwc7f-jsh86
+kube-system                   etcd-dev-cluster-01-mwc7f-mfc8c                     10.55.18.2     dev-cluster-01-mwc7f-mfc8c
+kube-system                   etcd-dev-cluster-01-mwc7f-qhp7m                     10.55.18.7     dev-cluster-01-mwc7f-qhp7m
+kube-system                   kube-apiserver-dev-cluster-01-mwc7f-jsh86           10.55.18.6     dev-cluster-01-mwc7f-jsh86
+kube-system                   kube-apiserver-dev-cluster-01-mwc7f-mfc8c           10.55.18.2     dev-cluster-01-mwc7f-mfc8c
+kube-system                   kube-apiserver-dev-cluster-01-mwc7f-qhp7m           10.55.18.7     dev-cluster-01-mwc7f-qhp7m
+kube-system                   kube-controller-manager-dev-cluster-01-mwc7f-jsh86  10.55.18.6     dev-cluster-01-mwc7f-jsh86
+kube-system                   kube-controller-manager-dev-cluster-01-mwc7f-mfc8c  10.55.18.2     dev-cluster-01-mwc7f-mfc8c
+kube-system                   kube-controller-manager-dev-cluster-01-mwc7f-qhp7m  10.55.18.7     dev-cluster-01-mwc7f-qhp7m
+kube-system                   kube-proxy-2xt6n                                    10.55.18.2     dev-cluster-01-mwc7f-mfc8c
+kube-system                   kube-proxy-dgkq7                                    10.55.18.3     dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-qwjkt
+kube-system                   kube-proxy-k59hd                                    10.55.18.5     dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-w7fs4
+kube-system                   kube-proxy-qkvg4                                    10.55.18.7     dev-cluster-01-mwc7f-qhp7m
+kube-system                   kube-proxy-tl9ld                                    10.55.18.6     dev-cluster-01-mwc7f-jsh86
+kube-system                   kube-proxy-tt869                                    10.55.18.4     dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-699w8
+kube-system                   kube-scheduler-dev-cluster-01-mwc7f-jsh86           10.55.18.6     dev-cluster-01-mwc7f-jsh86
+kube-system                   kube-scheduler-dev-cluster-01-mwc7f-mfc8c           10.55.18.2     dev-cluster-01-mwc7f-mfc8c
+kube-system                   kube-scheduler-dev-cluster-01-mwc7f-qhp7m           10.55.18.7     dev-cluster-01-mwc7f-qhp7m
+kube-system                   metrics-server-6c84cb4654-6hz9s                     192.168.144.6  dev-cluster-01-mwc7f-mfc8c
+kube-system                   snapshot-controller-85dbd7cd98-xmzbh                192.168.144.9  dev-cluster-01-mwc7f-mfc8c
+network-test                  ol9-network-test-f556cf6b6-kclnm                    192.168.145.3  dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-w7fs4
+secretgen-controller          secretgen-controller-5b87b56965-ddr67               192.168.144.5  dev-cluster-01-mwc7f-mfc8c
+tkg-system                    kapp-controller-7c545d66d4-5lrvx                    10.55.18.2     dev-cluster-01-mwc7f-mfc8c
+vmware-system-auth            guest-cluster-auth-svc-b9t6g                        10.55.18.2     dev-cluster-01-mwc7f-mfc8c
+vmware-system-auth            guest-cluster-auth-svc-rn568                        10.55.18.6     dev-cluster-01-mwc7f-jsh86
+vmware-system-auth            guest-cluster-auth-svc-z7vpk                        10.55.18.7     dev-cluster-01-mwc7f-qhp7m
+vmware-system-cloud-provider  guest-cluster-cloud-provider-58d9f49847-jspn7       10.55.18.2     dev-cluster-01-mwc7f-mfc8c
+vmware-system-csi             vsphere-csi-controller-7d7b67b787-zmgmz             192.168.144.3  dev-cluster-01-mwc7f-mfc8c
+vmware-system-csi             vsphere-csi-node-47cgg                              10.55.18.2     dev-cluster-01-mwc7f-mfc8c
+vmware-system-csi             vsphere-csi-node-8k4kh                              10.55.18.7     dev-cluster-01-mwc7f-qhp7m
+vmware-system-csi             vsphere-csi-node-jgdfx                              10.55.18.6     dev-cluster-01-mwc7f-jsh86
+vmware-system-csi             vsphere-csi-node-m9w45                              10.55.18.4     dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-699w8
+vmware-system-csi             vsphere-csi-node-pvnpd                              10.55.18.3     dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-qwjkt
+vmware-system-csi             vsphere-csi-node-vj8zl                              10.55.18.5     dev-cluster-01-dev-cluster-01-np-01-7z5xs-mpx46-w7fs4
+
+================================================================================
+6. SERVICE CLUSTER IPs
+================================================================================
+NAMESPACE          SERVICE                 TYPE          CLUSTER-IP      PORTS
+assembly-lb        assembly-service        LoadBalancer  10.105.147.59   8080/TCP 
+default            kubernetes              ClusterIP     10.96.0.1       443/TCP 
+default            supervisor              ClusterIP     None            6443/TCP 
+kube-system        antrea                  ClusterIP     10.110.230.164  443/TCP 
+kube-system        kube-dns                ClusterIP     10.96.0.10      53/UDP 53/TCP 9153/TCP 
+kube-system        metrics-server          ClusterIP     10.102.76.104   443/TCP 
+network-test       ol9-network-test-lb     LoadBalancer  10.108.95.69    22/TCP 
+tkg-system         packaging-api           ClusterIP     10.107.49.219   443/TCP 8080/TCP 
+vmware-system-csi  vsphere-csi-controller  ClusterIP     10.98.79.64     2112/TCP 2113/TCP 
+
+================================================================================
+7. LOADBALANCER SERVICE EXTERNAL IPs / HOSTNAMES
+================================================================================
+NAMESPACE     SERVICE              TYPE          CLUSTER-IP     EXTERNAL-IP/HOSTNAME  PORTS
+assembly-lb   assembly-service     LoadBalancer  10.105.147.59  10.77.68.3            8080/TCP 
+network-test  ol9-network-test-lb  LoadBalancer  10.108.95.69   10.77.64.4            22/TCP 
+
+================================================================================
+8. SERVICE externalIPs FIELD
+================================================================================
+NAMESPACE  SERVICE  TYPE  EXTERNAL-IPS
+
+================================================================================
+9. ENDPOINT IPs
+================================================================================
+NAMESPACE          SERVICE                 ENDPOINT-IPS
+assembly-lb        assembly-service        192.168.145.2 192.168.147.2 192.168.149.2 
+default            kubernetes              10.55.18.2 10.55.18.6 10.55.18.7 
+default            supervisor              10.77.68.2 
+kube-system        antrea                  10.55.18.2 
+kube-system        kube-dns                192.168.144.4 192.168.144.8 
+kube-system        metrics-server          192.168.144.6 
+network-test       ol9-network-test-lb     192.168.145.3 
+tkg-system         packaging-api           10.55.18.2 
+vmware-system-csi  vsphere-csi-controller  192.168.144.3 
+
+================================================================================
+10. INGRESS IPs / HOSTNAMES
+================================================================================
+NAMESPACE  INGRESS  CLASS  HOSTS  ADDRESS
+
+================================================================================
+11. NODEPORT SERVICES
+================================================================================
+NAMESPACE  SERVICE  TYPE  CLUSTER-IP  NODEPORTS
+
+================================================================================
+Report completed
+================================================================================
+Saved to: k8s-ip-report-20260615-135323.txt
